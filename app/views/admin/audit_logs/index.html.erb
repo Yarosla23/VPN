@@ -1,0 +1,32 @@
+<% content_for :title, "Журнал аудита" %>
+
+<section class="space-y-6">
+  <div class="overflow-hidden rounded-[28px] border border-zinc-200 bg-white shadow-sm">
+    <table class="min-w-full divide-y divide-zinc-200 text-sm">
+      <thead class="bg-zinc-50 text-left text-zinc-500">
+        <tr>
+          <th class="px-5 py-4 font-medium">Время</th>
+          <th class="px-5 py-4 font-medium">Действие</th>
+          <th class="px-5 py-4 font-medium">Пользователь</th>
+          <th class="px-5 py-4 font-medium">Объект</th>
+          <th class="px-5 py-4 font-medium">Канал</th>
+          <th class="px-5 py-4 font-medium">Результат</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-zinc-100">
+        <% @audit_logs.each do |audit_log| %>
+          <tr>
+            <td class="px-5 py-4 text-zinc-600"><%= l(audit_log.occurred_at, format: :long) %></td>
+            <td class="px-5 py-4 font-medium text-zinc-950"><%= audit_log.action %></td>
+            <td class="px-5 py-4 text-zinc-600"><%= audit_log.user&.email || t("common.system") %></td>
+            <td class="px-5 py-4 text-zinc-600"><%= audit_target_label(audit_log) %></td>
+            <td class="px-5 py-4 text-zinc-600"><%= channel_label(audit_log.channel) %></td>
+            <td class="px-5 py-4">
+              <span class="rounded-full px-2.5 py-1 text-xs font-semibold <%= state_badge_classes(audit_log.result) %>"><%= state_label(audit_log.result) %></span>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</section>

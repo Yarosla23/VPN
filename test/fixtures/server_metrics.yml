@@ -1,0 +1,13 @@
+recent:
+  vpn_server: primary
+  cpu_usage: 12.5
+  ram_used_mb: 512
+  ram_total_mb: 2048
+  disk_used_mb: 10240
+  disk_total_mb: 20480
+  network_rx_bytes: 100000
+  network_tx_bytes: 150000
+  load_average: 0.42
+  raw:
+    source: ssh
+  collected_at: 2026-06-04 10:05:00

@@ -1,0 +1,65 @@
+ru:
+  devise:
+    confirmations:
+      confirmed: "Ваш адрес email успешно подтвержден."
+      send_instructions: "В течение нескольких минут вы получите письмо с инструкциями по подтверждению email."
+      send_paranoid_instructions: "Если ваш email есть в базе, вы получите письмо с инструкциями по подтверждению."
+    failure:
+      already_authenticated: "Вы уже вошли."
+      inactive: "Ваш аккаунт еще не активирован."
+      invalid: "Неверный %{authentication_keys} или пароль."
+      locked: "Ваш аккаунт заблокирован."
+      last_attempt: "У вас осталась одна попытка до блокировки аккаунта."
+      not_found_in_database: "Неверный %{authentication_keys} или пароль."
+      timeout: "Сессия истекла. Войдите снова."
+      unauthenticated: "Войдите в систему, чтобы продолжить."
+      unconfirmed: "Подтвердите email, чтобы продолжить."
+    mailer:
+      confirmation_instructions:
+        subject: "Инструкции по подтверждению"
+      reset_password_instructions:
+        subject: "Инструкции по сбросу пароля"
+      unlock_instructions:
+        subject: "Инструкции по разблокировке"
+      email_changed:
+        subject: "Email изменен"
+      password_change:
+        subject: "Пароль изменен"
+    omniauth_callbacks:
+      failure: "Не удалось войти через %{kind}: %{reason}."
+      success: "Вход через %{kind} выполнен."
+    passwords:
+      no_token: "Эта страница доступна только по ссылке из письма для сброса пароля."
+      send_instructions: "В течение нескольких минут вы получите письмо со ссылкой для сброса пароля."
+      send_paranoid_instructions: "Если ваш email есть в базе, вы получите ссылку для восстановления пароля."
+      updated: "Пароль изменен. Вы вошли в систему."
+      updated_not_active: "Пароль изменен."
+    registrations:
+      destroyed: "Аккаунт удален."
+      signed_up: "Добро пожаловать! Регистрация прошла успешно."
+      signed_up_but_inactive: "Регистрация прошла успешно, но аккаунт еще не активирован."
+      signed_up_but_locked: "Регистрация прошла успешно, но аккаунт заблокирован."
+      signed_up_but_unconfirmed: "На ваш email отправлена ссылка для подтверждения аккаунта."
+      update_needs_confirmation: "Аккаунт обновлен. Подтвердите новый email по ссылке из письма."
+      updated: "Аккаунт обновлен."
+      updated_but_not_signed_in: "Аккаунт обновлен, но после смены пароля нужно войти снова."
+    sessions:
+      signed_in: "Вход выполнен."
+      signed_out: "Вы вышли из системы."
+      already_signed_out: "Вы уже вышли из системы."
+    unlocks:
+      send_instructions: "В течение нескольких минут вы получите письмо с инструкциями по разблокировке."
+      send_paranoid_instructions: "Если аккаунт существует, вы получите письмо с инструкциями по разблокировке."
+      unlocked: "Аккаунт разблокирован. Войдите, чтобы продолжить."
+  errors:
+    messages:
+      already_confirmed: "уже подтвержден, попробуйте войти"
+      confirmation_period_expired: "нужно подтвердить в течение %{period}; запросите новое письмо"
+      expired: "истек, запросите новый"
+      not_found: "не найден"
+      not_locked: "не был заблокирован"
+      not_saved:
+        one: "Сохранение не удалось из-за %{count} ошибки:"
+        few: "Сохранение не удалось из-за %{count} ошибок:"
+        many: "Сохранение не удалось из-за %{count} ошибок:"
+        other: "Сохранение не удалось из-за %{count} ошибок:"

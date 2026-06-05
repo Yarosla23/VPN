@@ -1,0 +1,10 @@
+primary:
+  name: Main VPN
+  host: 194.5.65.238
+  ssh_port: 22
+  ssh_user: andvpn
+  vpn_type: amneziawg
+  status: active
+  metadata:
+    region: eu-central
+  last_seen_at: 2026-06-04 10:00:00

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title><%= content_for(:title) || t("app.admin_title") %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+    <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+    <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>
+  </head>
+
+  <body class="min-h-screen bg-zinc-100 text-zinc-950 antialiased">
+    <div class="flex min-h-screen flex-col lg:flex-row">
+      <aside class="border-b border-zinc-200 bg-white lg:min-h-screen lg:w-72 lg:border-b-0 lg:border-r">
+        <div class="flex h-full flex-col px-5 py-5">
+          <div class="flex items-center gap-3">
+            <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-zinc-900 text-sm font-bold text-white">AV</span>
+            <div>
+              <p class="text-base font-semibold text-zinc-950">AndVPN</p>
+              <p class="text-xs text-zinc-500"><%= t("app.admin_panel") %></p>
+            </div>
+          </div>
+
+          <div class="mt-5 rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
+            <p class="text-sm font-medium text-zinc-950"><%= current_user.name.presence || current_user.email %></p>
+            <div class="mt-2 flex items-center gap-2">
+              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold <%= role_badge_classes(current_user.role) %>">
+                <%= role_label(current_user.role) %>
+              </span>
+              <span class="text-xs text-zinc-500"><%= current_user.email %></span>
+            </div>
+          </div>
+
+          <nav class="mt-5 space-y-1">
+            <%= admin_nav_link_to "Дашборд", admin_root_path, active: current_page?(admin_root_path) %>
+            <%= admin_nav_link_to "VPN-серверы", admin_vpn_servers_path, active: controller_name == "vpn_servers" %>
+            <%= admin_nav_link_to "VPN-конфиги", admin_vpn_configs_path, active: controller_name == "vpn_configs" %>
+            <%= admin_nav_link_to "Журнал аудита", admin_audit_logs_path, active: controller_name == "audit_logs" %>
+          </nav>
+
+          <div class="mt-auto pt-5">
+            <%= button_to t("common.sign_out"), destroy_user_session_path, method: :delete,
+                class: "inline-flex w-full items-center justify-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50" %>
+          </div>
+        </div>
+      </aside>
+
+      <div class="flex-1 min-w-0">
+        <header class="border-b border-zinc-200 bg-zinc-100/85 backdrop-blur sticky top-0 z-10">
+          <div class="flex items-center justify-between gap-4 px-5 py-4 sm:px-8">
+            <h1 class="text-xl font-semibold text-zinc-950"><%= content_for(:title) || t("app.admin_title") %></h1>
+          </div>
+        </header>
+
+        <div class="px-5 pt-4 sm:px-8">
+          <% if notice.present? %>
+            <p class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"><%= notice %></p>
+          <% end %>
+          <% if alert.present? %>
+            <p class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"><%= alert %></p>
+          <% end %>
+        </div>
+
+        <main class="px-5 py-6 sm:px-8 sm:py-8">
+          <%= yield %>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

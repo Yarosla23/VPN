@@ -1,0 +1,283 @@
+<% content_for :title, @vpn_server.name %>
+
+<% no_creds = @vpn_server.ssh_password.blank? && @vpn_server.ssh_private_key.blank? %>
+<% configs = @vpn_configs.to_a %>
+<% config_counts = configs.group_by(&:status).transform_values(&:size) %>
+<% configs_total = configs.size %>
+<% active_configs = config_counts["active"].to_i %>
+<% draft_configs = config_counts["draft"].to_i %>
+<% attention_configs = configs.count { |cfg| %w[failed revoked disabled rotating].include?(cfg.status) } %>
+<% latest_metric = @latest_metrics.first %>
+<% metric_series = @latest_metrics.reverse %>
+<% services_total = @service_states.size %>
+<% healthy_services = @service_states.count { |service_state| %w[healthy active].include?(service_state.status) } %>
+<% ram_percent = latest_metric ? metric_percent(latest_metric.ram_used_mb, latest_metric.ram_total_mb) : nil %>
+<% disk_percent = latest_metric ? metric_percent(latest_metric.disk_used_mb, latest_metric.disk_total_mb) : nil %>
+
+<section class="space-y-6"
+         data-controller="<%= !no_creds && policy(@vpn_server).ping? ? "server-ping" : "" %>"
+         data-server-ping-ping-url-value="<%= ping_admin_vpn_server_path(@vpn_server) %>"
+         data-server-ping-status-url-value="<%= status_admin_vpn_server_path(@vpn_server) %>"
+         data-server-ping-auto-value="<%= !no_creds && policy(@vpn_server).ping? %>"
+         data-server-ping-poll-interval-value="30000">
+
+  <% if no_creds %>
+    <div class="flex items-start justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+      <p class="text-sm text-amber-900">
+        <strong>SSH-доступ не настроен.</strong>
+        Сервер не сможет подключаться, пока не будет добавлен пароль или приватный ключ.
+      </p>
+      <% if policy(@vpn_server).update? %>
+        <%= link_to "Добавить доступ", edit_admin_vpn_server_path(@vpn_server),
+            class: "shrink-0 text-sm font-medium text-amber-900 underline hover:no-underline" %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <div class="rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm">
+    <div class="flex flex-wrap items-start justify-between gap-5">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-3">
+          <h1 class="text-2xl font-semibold text-zinc-950"><%= @vpn_server.name %></h1>
+          <turbo-frame id="server-status-<%= @vpn_server.id %>">
+            <%= render "status_frame", vpn_server: @vpn_server, checking: false %>
+          </turbo-frame>
+        </div>
+        <p class="mt-2 break-all font-mono text-sm text-zinc-500">
+          <%= @vpn_server.ssh_user %>@<%= @vpn_server.host %>:<%= @vpn_server.ssh_port %>
+        </p>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <% if !no_creds && policy(@vpn_server).ping? %>
+          <button data-action="server-ping#triggerPing"
+                  class="inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50">
+            Проверить сейчас
+          </button>
+        <% end %>
+        <% if policy(@vpn_server).sync_configs? %>
+          <%= button_to "Синхронизировать конфиги", sync_configs_admin_vpn_server_path(@vpn_server), method: :post,
+              class: "inline-flex items-center rounded-2xl bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-700" %>
+          <%= button_to "Обновить метрики", refresh_monitoring_admin_vpn_server_path(@vpn_server), method: :post,
+              class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50" %>
+        <% end %>
+        <% if policy(@vpn_server).deploy_script? %>
+          <%= button_to "Развернуть скрипт", deploy_script_admin_vpn_server_path(@vpn_server), method: :post,
+              class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50",
+              form: { data: { turbo_confirm: "Загрузить andvpn-admin из репозитория на #{@vpn_server.host}?" } } %>
+        <% end %>
+        <% if policy(@vpn_server).update? %>
+          <%= link_to "Редактировать", edit_admin_vpn_server_path(@vpn_server),
+              class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50" %>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="mt-6 grid gap-4 border-t border-zinc-100 pt-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div>
+        <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">Тип VPN</p>
+        <p class="mt-1 text-sm font-semibold text-zinc-950"><%= @vpn_server.vpn_type %></p>
+      </div>
+      <div>
+        <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">Последний отклик</p>
+        <p class="mt-1 text-sm font-semibold text-zinc-950">
+          <%= @vpn_server.last_seen_at ? "#{time_ago_in_words(@vpn_server.last_seen_at)} назад" : t("common.never") %>
+        </p>
+      </div>
+      <div>
+        <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">Wrapper-команда</p>
+        <p class="mt-1 break-all font-mono text-xs text-zinc-700"><%= @vpn_server.command_wrapper %></p>
+      </div>
+      <div>
+        <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">SSH-доступ</p>
+        <p class="mt-1 text-sm font-semibold text-zinc-950">
+          <%= ssh_auth_method_label(@vpn_server, no_credentials: no_creds) %>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div class="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">Всего конфигов</p>
+      <p class="mt-3 text-3xl font-semibold text-zinc-950"><%= configs_total %></p>
+      <p class="mt-1 text-xs text-zinc-500"><%= active_configs %> активных, <%= draft_configs %> черновиков</p>
+    </div>
+    <div class="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">Требуют внимания</p>
+      <p class="mt-3 text-3xl font-semibold text-zinc-950"><%= attention_configs %></p>
+      <p class="mt-1 text-xs text-zinc-500">ошибка, отзыв, отключение, ротация</p>
+    </div>
+    <div class="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">Сервисы</p>
+      <p class="mt-3 text-3xl font-semibold text-zinc-950">
+        <%= services_total.positive? ? "#{healthy_services}/#{services_total}" : "0" %>
+      </p>
+      <p class="mt-1 text-xs text-zinc-500"><%= services_total.positive? ? "исправные снимки" : "снимков пока нет" %></p>
+    </div>
+    <div class="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">Последняя метрика</p>
+      <p class="mt-3 text-sm font-semibold text-zinc-950">
+        <%= latest_metric ? "#{time_ago_in_words(latest_metric.collected_at)} назад" : t("common.no_data") %>
+      </p>
+      <p class="mt-1 text-xs text-zinc-500"><%= latest_metric ? l(latest_metric.collected_at, format: :long) : "обновите мониторинг" %></p>
+    </div>
+  </div>
+
+  <div class="grid gap-4 xl:grid-cols-4">
+    <div class="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">CPU</p>
+      <p class="mt-3 text-2xl font-semibold text-zinc-950"><%= latest_metric ? "#{latest_metric.cpu_usage}%" : t("common.no_data") %></p>
+      <div class="mt-4"><%= sparkline_svg(metric_series.map { |m| m.cpu_usage.to_f }, stroke: "rgb(3 105 161)") %></div>
+    </div>
+    <div class="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">RAM</p>
+      <p class="mt-3 text-2xl font-semibold text-zinc-950"><%= latest_metric ? "#{ram_percent}%" : t("common.no_data") %></p>
+      <% if latest_metric %>
+        <p class="mt-1 text-xs text-zinc-500"><%= latest_metric.ram_used_mb %> / <%= latest_metric.ram_total_mb %> MB</p>
+        <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-100">
+          <div class="h-full rounded-full bg-emerald-600" style="width: <%= [ram_percent.to_f, 100].min %>%"></div>
+        </div>
+      <% end %>
+      <div class="mt-3"><%= sparkline_svg(metric_series.map { |m| metric_percent(m.ram_used_mb, m.ram_total_mb) }, stroke: "rgb(5 150 105)") %></div>
+    </div>
+    <div class="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">Диск</p>
+      <p class="mt-3 text-2xl font-semibold text-zinc-950"><%= latest_metric ? "#{disk_percent}%" : t("common.no_data") %></p>
+      <% if latest_metric %>
+        <p class="mt-1 text-xs text-zinc-500"><%= latest_metric.disk_used_mb %> / <%= latest_metric.disk_total_mb %> MB</p>
+        <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-100">
+          <div class="h-full rounded-full bg-orange-600" style="width: <%= [disk_percent.to_f, 100].min %>%"></div>
+        </div>
+      <% end %>
+      <div class="mt-3"><%= sparkline_svg(metric_series.map { |m| metric_percent(m.disk_used_mb, m.disk_total_mb) }, stroke: "rgb(194 65 12)") %></div>
+    </div>
+    <div class="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">Трафик</p>
+      <p class="mt-3 text-2xl font-semibold text-zinc-950">
+        <%= latest_metric ? bytes_to_human(latest_metric.network_rx_bytes + latest_metric.network_tx_bytes) : t("common.no_data") %>
+      </p>
+      <% if latest_metric %>
+        <p class="mt-1 text-xs text-zinc-500">
+          вход <%= bytes_to_human(latest_metric.network_rx_bytes) %> / исход <%= bytes_to_human(latest_metric.network_tx_bytes) %>
+        </p>
+      <% end %>
+      <div class="mt-3"><%= sparkline_svg(metric_series.map { |m| m.network_rx_bytes + m.network_tx_bytes }, stroke: "rgb(109 40 217)") %></div>
+    </div>
+  </div>
+
+  <div class="grid gap-6 xl:grid-cols-3">
+    <section class="rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm">
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="text-base font-semibold text-zinc-950">Сервисы</h2>
+        <span class="text-xs text-zinc-400"><%= healthy_services %>/<%= services_total %></span>
+      </div>
+      <div class="mt-4 space-y-1">
+        <% if @service_states.any? %>
+          <% @service_states.each do |ss| %>
+            <div class="flex items-center justify-between gap-3 border-b border-zinc-100 py-3 last:border-b-0">
+              <div class="min-w-0">
+                <p class="truncate text-sm font-medium text-zinc-950"><%= ss.service_name %></p>
+                <p class="mt-0.5 text-xs text-zinc-400"><%= l(ss.checked_at, format: :short) %></p>
+              </div>
+              <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold <%= state_badge_classes(ss.status) %>"><%= state_label(ss.status) %></span>
+            </div>
+          <% end %>
+        <% else %>
+          <p class="text-sm text-zinc-500">Снимков сервисов пока нет. Запустите <strong>Проверить</strong> или <strong>Обновить метрики</strong>.</p>
+        <% end %>
+      </div>
+    </section>
+
+    <section class="rounded-[28px] border border-zinc-200 bg-white shadow-sm xl:col-span-2">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-6 py-5">
+        <div>
+          <h2 class="text-base font-semibold text-zinc-950">Конфиги этого сервера</h2>
+          <p class="mt-1 text-xs text-zinc-500"><%= configs_total %> всего для <%= @vpn_server.name %></p>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <% config_counts.sort.each do |status, count| %>
+            <span class="rounded-full px-2.5 py-1 text-xs font-semibold <%= state_badge_classes(status) %>">
+              <%= state_label(status) %> <%= count %>
+            </span>
+          <% end %>
+        </div>
+      </div>
+
+      <% if configs.any? %>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-zinc-100 text-sm">
+            <thead class="bg-zinc-50 text-left text-xs font-medium uppercase tracking-wide text-zinc-400">
+              <tr>
+                <th class="px-5 py-3">Название</th>
+                <th class="px-5 py-3">Пользователь</th>
+                <th class="px-5 py-3">Разрешенные IP</th>
+                <th class="px-5 py-3">Точка подключения</th>
+                <th class="px-5 py-3">Статус</th>
+                <th class="px-5 py-3"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-zinc-100">
+              <% configs.each do |cfg| %>
+                <tr class="align-top">
+                  <td class="px-5 py-4">
+                    <p class="font-medium text-zinc-950"><%= cfg.name %></p>
+                    <p class="mt-0.5 font-mono text-xs text-zinc-400"><%= cfg.uuid.first(8) %></p>
+                  </td>
+                  <td class="px-5 py-4 text-zinc-600"><%= cfg.user&.email || cfg.assigned_to_label.presence || t("common.unassigned") %></td>
+                  <td class="px-5 py-4 font-mono text-xs text-zinc-700"><%= cfg.allowed_ips.presence || "-" %></td>
+                  <td class="max-w-56 break-all px-5 py-4 font-mono text-xs text-zinc-600"><%= cfg.endpoint.presence || "-" %></td>
+                  <td class="px-5 py-4">
+                    <span class="rounded-full px-2.5 py-1 text-xs font-semibold <%= state_badge_classes(cfg.status) %>"><%= state_label(cfg.status) %></span>
+                  </td>
+                  <td class="px-5 py-4 text-right">
+                    <div class="flex justify-end gap-3">
+                      <%= link_to "Открыть", admin_vpn_config_path(cfg), class: "text-zinc-700 hover:text-zinc-950" %>
+                      <% if policy(cfg).update? %>
+                        <%= link_to "Редактировать", edit_admin_vpn_config_path(cfg), class: "text-zinc-700 hover:text-zinc-950" %>
+                      <% end %>
+                    </div>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <div class="px-6 py-10">
+          <p class="text-sm font-medium text-zinc-950">На этом сервере нет конфигов</p>
+          <p class="mt-1 text-sm text-zinc-500">Используйте <strong>Синхронизировать конфиги</strong>, чтобы получить peer-ы с хоста.</p>
+        </div>
+      <% end %>
+    </section>
+  </div>
+
+  <section class="rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm">
+    <h2 class="text-base font-semibold text-zinc-950">Настройки подключения</h2>
+    <dl class="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-zinc-400">Хост</dt>
+        <dd class="mt-1 break-all font-mono text-sm text-zinc-800"><%= @vpn_server.host %></dd>
+      </div>
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-zinc-400">SSH-пользователь</dt>
+        <dd class="mt-1 font-mono text-sm text-zinc-800"><%= @vpn_server.ssh_user %></dd>
+      </div>
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-zinc-400">SSH-порт</dt>
+        <dd class="mt-1 font-mono text-sm text-zinc-800"><%= @vpn_server.ssh_port %></dd>
+      </div>
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-zinc-400">Проверка host key</dt>
+        <dd class="mt-1 font-mono text-sm text-zinc-800"><%= host_key_verification_label(@vpn_server.ssh_verify_host_key) %></dd>
+      </div>
+    </dl>
+  </section>
+
+  <% if @vpn_server.metadata.present? && @vpn_server.metadata.any? %>
+    <section class="rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm">
+      <h2 class="text-base font-semibold text-zinc-950">Метаданные сервера</h2>
+      <pre class="mt-4 overflow-auto rounded-2xl bg-zinc-50 p-4 font-mono text-xs text-zinc-700"><%= JSON.pretty_generate(@vpn_server.metadata) %></pre>
+    </section>
+  <% end %>
+</section>

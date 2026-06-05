@@ -1,0 +1,11 @@
+config_created:
+  user: admin
+  auditable_type: VpnConfig
+  auditable_id: <%= ActiveRecord::FixtureSet.identify(:draft_config) %>
+  action: config_created
+  result: success
+  channel: web
+  ip_address: 127.0.0.1
+  metadata:
+    source: admin_panel
+  occurred_at: 2026-06-04 10:10:00

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title><%= content_for(:title) || t("app.title") %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= yield :head %>
+
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.png">
+    <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+    <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>
+  </head>
+
+  <body class="min-h-screen bg-zinc-50 text-zinc-950 antialiased">
+    <div class="relative min-h-screen">
+      <div class="absolute inset-x-0 top-0 -z-10 h-80 bg-[radial-gradient(circle_at_top,_rgba(20,184,166,0.14),_transparent_55%)]"></div>
+
+      <header class="sticky top-0 z-20 border-b border-white/70 bg-zinc-50/90 backdrop-blur">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-6 px-4 py-4 sm:px-6 lg:px-8">
+          <div class="flex items-center gap-3">
+            <%= link_to root_path, class: "flex items-center gap-3" do %>
+              <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-zinc-900 text-sm font-semibold text-white">AV</span>
+              <div>
+                <p class="text-sm font-semibold text-zinc-950">AndVPN</p>
+                <p class="text-xs text-zinc-500">Панель управления</p>
+              </div>
+            <% end %>
+          </div>
+
+          <nav class="flex items-center gap-2">
+            <%= app_nav_link_to "Главная", root_path, active: current_page?(root_path) %>
+            <% if user_signed_in? %>
+              <%= app_nav_link_to "Админка", admin_root_path, active: request.path.start_with?("/admin") %>
+              <%= button_to "Выйти", destroy_user_session_path, method: :delete, class: "inline-flex items-center rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 transition hover:border-zinc-300 hover:text-zinc-950" %>
+            <% else %>
+              <%= app_nav_link_to "Вход", new_user_session_path, active: current_page?(new_user_session_path) %>
+              <%= link_to "Открыть админку", new_user_session_path, class: "inline-flex items-center rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-zinc-800" %>
+            <% end %>
+          </nav>
+        </div>
+      </header>
+
+      <div class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
+        <% if notice.present? %>
+          <p class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"><%= notice %></p>
+        <% end %>
+        <% if alert.present? %>
+          <p class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"><%= alert %></p>
+        <% end %>
+      </div>
+
+      <%= yield %>
+    </div>
+  </body>
+</html>

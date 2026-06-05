@@ -1,0 +1,158 @@
+<% content_for :title, @vpn_config.name %>
+
+<section class="space-y-6">
+
+  <%# Header %>
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-zinc-950"><%= @vpn_config.name %></h1>
+      <p class="mt-1 font-mono text-xs text-zinc-400"><%= @vpn_config.uuid %></p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <% if @vpn_config.has_client_key? && policy(@vpn_config).download_config? %>
+        <%= link_to download_config_admin_vpn_config_path(@vpn_config),
+            class: "inline-flex items-center gap-2 rounded-2xl bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-700" do %>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4">
+            <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z"/>
+            <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z"/>
+          </svg>
+          Скачать .conf
+        <% end %>
+      <% end %>
+      <% if policy(@vpn_config).update? %>
+        <%= link_to "Редактировать", edit_admin_vpn_config_path(@vpn_config),
+            class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400" %>
+      <% end %>
+      <% if policy(@vpn_config).destroy? %>
+        <%= button_to "Удалить", admin_vpn_config_path(@vpn_config), method: :delete,
+            class: "inline-flex items-center rounded-2xl border border-red-200 px-4 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50",
+            form: { data: { turbo_confirm: "Удалить этот конфиг безвозвратно?" } } %>
+      <% end %>
+    </div>
+  </div>
+
+  <%# QR + Details row %>
+  <div class="grid gap-4 lg:grid-cols-3">
+
+    <%# QR card %>
+    <div class="flex flex-col items-center justify-center rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <% if @vpn_config.has_client_key? %>
+        <div class="w-full max-w-55"><%= @vpn_config.qr_svg&.html_safe %></div>
+        <p class="mt-3 text-center text-xs text-zinc-400">Отсканируйте в AmneziaVPN</p>
+      <% else %>
+        <div class="flex flex-col items-center gap-3 py-8 text-zinc-400">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-12 w-12 opacity-30">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z"/>
+          </svg>
+          <p class="text-xs text-zinc-500">Ключей нет: конфиг ожидает provisioning</p>
+        </div>
+      <% end %>
+    </div>
+
+    <%# Details card (2 cols) %>
+    <div class="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm lg:col-span-2">
+      <h2 class="mb-4 text-sm font-semibold text-zinc-950">Данные подключения</h2>
+      <dl class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <dt class="text-xs text-zinc-400">Статус</dt>
+          <dd class="mt-1">
+            <span class="rounded-full px-2.5 py-1 text-xs font-semibold <%= state_badge_classes(@vpn_config.status) %>">
+              <%= state_label(@vpn_config.status) %>
+            </span>
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-zinc-400">Сервер</dt>
+          <dd class="mt-1 text-sm font-medium text-zinc-950">
+            <%= link_to @vpn_config.vpn_server.name, admin_vpn_server_path(@vpn_config.vpn_server), class: "hover:underline" %>
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-zinc-400">Назначенный пользователь</dt>
+          <dd class="mt-1 text-sm font-medium text-zinc-950"><%= @vpn_config.user&.email || "-" %></dd>
+        </div>
+        <div>
+          <dt class="text-xs text-zinc-400">Метка</dt>
+          <dd class="mt-1 text-sm font-medium text-zinc-950"><%= @vpn_config.assigned_to_label.presence || "-" %></dd>
+        </div>
+        <div>
+          <dt class="text-xs text-zinc-400">IP клиента</dt>
+          <dd class="mt-1 font-mono text-sm font-medium text-zinc-950"><%= @vpn_config.allowed_ips %></dd>
+        </div>
+        <div>
+          <dt class="text-xs text-zinc-400">Точка подключения</dt>
+          <dd class="mt-1 font-mono text-sm font-medium text-zinc-950"><%= @vpn_config.endpoint %></dd>
+        </div>
+        <div>
+          <dt class="text-xs text-zinc-400">Создан</dt>
+          <dd class="mt-1 text-sm text-zinc-600"><%= l(@vpn_config.created_at, format: :long) %></dd>
+        </div>
+        <% if @vpn_config.metadata["last_server_sync_at"] %>
+          <div>
+            <dt class="text-xs text-zinc-400">Последняя синхронизация</dt>
+            <dd class="mt-1 text-sm text-zinc-600"><%= @vpn_config.metadata["last_server_sync_at"] %></dd>
+          </div>
+        <% end %>
+      </dl>
+    </div>
+  </div>
+
+  <%# Config file block %>
+  <% if @vpn_config.has_client_key? %>
+    <div class="rounded-3xl border border-zinc-200 bg-white shadow-sm" data-controller="copy-config">
+      <div class="flex items-center justify-between border-b border-zinc-100 px-6 py-4">
+        <h2 class="text-sm font-semibold text-zinc-950">Файл конфига</h2>
+        <button data-action="copy-config#copy" data-copy-config-target="button"
+                class="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="h-3.5 w-3.5">
+            <path fill-rule="evenodd" d="M11.986 3H12a2 2 0 0 1 2 2v6a2 2 0 0 1-1.5 1.937V7A2.5 2.5 0 0 0 10 4.5H4.063A2 2 0 0 1 6 3h.014A2.25 2.25 0 0 1 8.25 1h1.5a2.25 2.25 0 0 1 2.236 2ZM10.5 4v-.175a.75.75 0 0 0-.75-.75h-1.5a.75.75 0 0 0-.75.75V4h3Z" clip-rule="evenodd"/>
+            <path d="M3 6a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1H3Z"/>
+          </svg>
+          <span data-copy-config-target="label">Копировать</span>
+        </button>
+      </div>
+      <pre class="overflow-x-auto rounded-b-3xl bg-zinc-950 px-6 py-5 text-xs leading-relaxed text-zinc-100" data-copy-config-target="content"><%= @vpn_config.config_file_content %></pre>
+    </div>
+  <% end %>
+
+  <%# Keys %>
+  <% if @vpn_config.public_key.present? || @vpn_config.metadata["server_public_key"].present? %>
+    <div class="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <h2 class="mb-4 text-sm font-semibold text-zinc-950">Ключи</h2>
+      <dl class="space-y-3">
+        <% if @vpn_config.public_key.present? %>
+          <div>
+            <dt class="mb-1 text-xs text-zinc-400">Публичный ключ клиента</dt>
+            <dd><code class="block break-all rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-2 font-mono text-xs text-zinc-700"><%= @vpn_config.public_key %></code></dd>
+          </div>
+        <% end %>
+        <% if @vpn_config.metadata["server_public_key"].present? %>
+          <div>
+            <dt class="mb-1 text-xs text-zinc-400">Публичный ключ сервера</dt>
+            <dd><code class="block break-all rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-2 font-mono text-xs text-zinc-700"><%= @vpn_config.metadata["server_public_key"] %></code></dd>
+          </div>
+        <% end %>
+      </dl>
+    </div>
+  <% end %>
+
+  <%# AmneziaWG obfuscation params %>
+  <% awg_params = VpnConfig::AWG_INTERFACE_PARAMS.filter_map { |p|
+       v = @vpn_config.metadata[p.downcase] || @vpn_config.metadata[p]
+       [p, v] if v.present?
+     } %>
+  <% if awg_params.any? %>
+    <div class="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <h2 class="mb-4 text-sm font-semibold text-zinc-950">Параметры обфускации AmneziaWG</h2>
+      <dl class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <% awg_params.each do |param, val| %>
+          <div class="rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-2">
+            <dt class="text-xs text-zinc-400"><%= param %></dt>
+            <dd class="mt-0.5 font-mono text-xs font-medium text-zinc-800"><%= val %></dd>
+          </div>
+        <% end %>
+      </dl>
+    </div>
+  <% end %>
+
+</section>

@@ -1,0 +1,52 @@
+<%= form_with model: [:admin, vpn_config], class: "space-y-6" do |form| %>
+  <% if vpn_config.errors.any? %>
+    <div class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+      <p class="font-semibold">Не удалось сохранить конфиг.</p>
+      <ul class="mt-2 space-y-1">
+        <% vpn_config.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="space-y-2">
+      <%= form.label :name, class: "text-sm font-medium text-zinc-700" %>
+      <%= form.text_field :name, class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm" %>
+    </div>
+
+    <div class="space-y-2">
+      <%= form.label :vpn_server_id, "VPN-сервер", class: "text-sm font-medium text-zinc-700" %>
+      <%= form.collection_select :vpn_server_id, @vpn_servers, :id, :name, {},
+                                 { class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm",
+                                   disabled: vpn_config.persisted? } %>
+      <% if vpn_config.persisted? %>
+        <p class="text-xs text-zinc-500">Удаленный конфиг остается привязанным к исходному VPN-серверу.</p>
+      <% end %>
+    </div>
+
+    <div class="space-y-2">
+      <%= form.label :user_id, "Назначенный пользователь", class: "text-sm font-medium text-zinc-700" %>
+      <%= form.collection_select :user_id, @users, :id, :email, { include_blank: t("common.unassigned") }, class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm" %>
+    </div>
+
+    <div class="space-y-2">
+      <%= form.label :assigned_to_label, "Метка на сервере", class: "text-sm font-medium text-zinc-700" %>
+      <%= form.text_field :assigned_to_label, class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm", disabled: vpn_config.persisted? %>
+      <p class="text-xs text-zinc-500">Используется как безопасная метка для server wrapper.</p>
+    </div>
+  </div>
+
+  <p class="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-600">
+    Конфиги создаются на удаленном сервере через SSH wrapper. Точка подключения, разрешенные IP и ключи
+    подтягиваются из ответа сервера, а не вводятся вручную здесь.
+  </p>
+
+  <% submit_label = vpn_config.persisted? ? "Сохранить изменения" : "Создать конфиг" %>
+  <div class="flex flex-wrap gap-3">
+    <%= form.submit submit_label,
+        class: "inline-flex items-center rounded-2xl bg-zinc-900 px-4 py-3 text-sm font-medium text-white" %>
+    <%= link_to "Отмена", admin_vpn_configs_path, class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-3 text-sm font-medium text-zinc-700" %>
+  </div>
+<% end %>

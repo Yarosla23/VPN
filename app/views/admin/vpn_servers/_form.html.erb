@@ -1,0 +1,109 @@
+<%= form_with model: [:admin, vpn_server], class: "space-y-8" do |form| %>
+  <% if vpn_server.errors.any? %>
+    <div class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+      <p class="font-semibold">Не удалось сохранить сервер.</p>
+      <ul class="mt-2 space-y-1 list-disc pl-4">
+        <% vpn_server.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <%# Basic info %>
+  <div class="rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm space-y-5">
+    <h2 class="text-base font-semibold text-zinc-950">Основная информация</h2>
+    <div class="grid gap-5 lg:grid-cols-2">
+      <div class="space-y-2">
+        <%= form.label :name, class: "text-sm font-medium text-zinc-700" %>
+        <%= form.text_field :name, placeholder: "Primary VPN", class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm focus:border-zinc-500 focus:outline-none" %>
+      </div>
+      <div class="space-y-2">
+        <%= form.label :host, "Хост / IP", class: "text-sm font-medium text-zinc-700" %>
+        <%= form.text_field :host, placeholder: "192.168.1.1", class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm focus:border-zinc-500 focus:outline-none" %>
+      </div>
+      <div class="space-y-2">
+        <%= form.label :vpn_type, "Тип VPN", class: "text-sm font-medium text-zinc-700" %>
+        <%= form.select :vpn_type, VpnServer.vpn_types.keys.map { |type| [type.upcase, type] }, {}, class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm focus:border-zinc-500 focus:outline-none" %>
+      </div>
+      <div class="space-y-2">
+        <%= form.label :status, class: "text-sm font-medium text-zinc-700" %>
+        <%= form.select :status, VpnServer.statuses.keys.map { |status| [state_label(status), status] }, {}, class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm focus:border-zinc-500 focus:outline-none" %>
+      </div>
+    </div>
+  </div>
+
+  <%# SSH connection %>
+  <div class="rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm space-y-5">
+    <div>
+      <h2 class="text-base font-semibold text-zinc-950">SSH-подключение</h2>
+      <p class="mt-1 text-sm text-zinc-500">Учетные данные хранятся в базе. Укажите пароль или приватный ключ.</p>
+    </div>
+    <div class="grid gap-5 lg:grid-cols-2">
+      <div class="space-y-2">
+        <%= form.label :ssh_user, "SSH-пользователь", class: "text-sm font-medium text-zinc-700" %>
+        <%= form.text_field :ssh_user, placeholder: "root", class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm focus:border-zinc-500 focus:outline-none" %>
+      </div>
+      <div class="space-y-2">
+        <%= form.label :ssh_port, "SSH-порт", class: "text-sm font-medium text-zinc-700" %>
+        <%= form.number_field :ssh_port, placeholder: "22", class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm focus:border-zinc-500 focus:outline-none" %>
+      </div>
+    </div>
+
+    <div class="grid gap-5 lg:grid-cols-2">
+      <div class="space-y-2">
+        <%= form.label :ssh_password, "Пароль", class: "text-sm font-medium text-zinc-700" %>
+        <%= form.password_field :ssh_password,
+            placeholder: vpn_server.persisted? ? "Оставьте пустым, чтобы не менять" : "SSH-пароль",
+            autocomplete: "new-password",
+            class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm focus:border-zinc-500 focus:outline-none" %>
+        <% if vpn_server.persisted? && vpn_server.ssh_auth_method == :password %>
+          <p class="text-xs text-zinc-500">Сейчас используется пароль (<%= vpn_server.ssh_masked_password %>)</p>
+        <% end %>
+      </div>
+      <div class="space-y-2">
+        <%= form.label :ssh_verify_host_key, "Проверка host key", class: "text-sm font-medium text-zinc-700" %>
+        <%= form.select :ssh_verify_host_key,
+            VpnServer::SSH_VERIFY_HOST_KEY_OPTIONS.map { |option| [host_key_verification_label(option), option] },
+            {},
+            class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm focus:border-zinc-500 focus:outline-none" %>
+        <p class="text-xs text-zinc-500">Для быстрой настройки можно выбрать <span class="font-medium">Не проверять</span>, для production лучше <span class="font-medium">Принимать новые</span>.</p>
+      </div>
+    </div>
+
+    <div class="space-y-2">
+      <%= form.label :ssh_private_key, "Приватный ключ (PEM)", class: "text-sm font-medium text-zinc-700" %>
+      <%= form.text_area :ssh_private_key,
+          rows: 8,
+          placeholder: "-----BEGIN OPENSSH PRIVATE KEY-----\n...\n-----END OPENSSH PRIVATE KEY-----",
+          class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm font-mono focus:border-zinc-500 focus:outline-none",
+          value: "" %>
+      <% if vpn_server.persisted? && vpn_server.ssh_auth_method == :key %>
+        <p class="text-xs text-zinc-500">Приватный ключ сохранен. Оставьте поле пустым, чтобы не менять его. Вставьте новый ключ для замены.</p>
+      <% else %>
+        <p class="text-xs text-zinc-500">Вставьте полный PEM-контент. Ключ имеет приоритет над паролем, если заполнены оба поля.</p>
+      <% end %>
+    </div>
+  </div>
+
+  <%# Advanced %>
+  <div class="rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm space-y-5">
+    <div>
+      <h2 class="text-base font-semibold text-zinc-950">Дополнительно</h2>
+      <p class="mt-1 text-sm text-zinc-500">Путь к wrapper-команде на удаленном сервере.</p>
+    </div>
+    <div class="space-y-2">
+      <%= form.label :command_wrapper, "Путь к wrapper-команде", class: "text-sm font-medium text-zinc-700" %>
+      <%= form.text_field :command_wrapper, placeholder: "/usr/local/sbin/andvpn-admin", class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm font-mono focus:border-zinc-500 focus:outline-none" %>
+      <p class="text-xs text-zinc-500">Все SSH-команды выполняются через этот wrapper-скрипт на удаленном хосте.</p>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap gap-3">
+    <%= form.submit vpn_server.persisted? ? "Сохранить изменения" : "Создать сервер",
+        class: "inline-flex items-center rounded-2xl bg-zinc-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-zinc-700" %>
+    <%= link_to "Отмена",
+        vpn_server.persisted? ? admin_vpn_server_path(vpn_server) : admin_vpn_servers_path,
+        class: "inline-flex items-center rounded-2xl border border-zinc-300 px-5 py-3 text-sm font-medium text-zinc-700 transition hover:border-zinc-400" %>
+  </div>
+<% end %>

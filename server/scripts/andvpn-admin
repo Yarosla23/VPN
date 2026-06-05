@@ -1,0 +1,267 @@
+#!/bin/bash
+set -euo pipefail
+
+CONTAINER="amnezia-awg2"
+AWG_CONF="/opt/amnezia/awg/awg0.conf"
+cmd="${1:-}"
+shift || true
+
+case "$cmd" in
+  health)
+    if docker ps --filter "name=${CONTAINER}" --filter "status=running" -q | grep -q .; then
+      echo '{"status":"ok","container":"running"}'
+    else
+      echo '{"status":"error","container":"stopped"}' >&2
+      exit 1
+    fi
+    ;;
+
+  metrics)
+    python3 << 'PYEOF'
+import json, time, subprocess
+
+def read_cpu_fields():
+    with open('/proc/stat') as f:
+        line = f.readline()
+    return [int(x) for x in line.split()[1:8]]  # user nice system idle iowait irq softirq
+
+def cpu_usage():
+    s1 = read_cpu_fields()
+    time.sleep(0.5)
+    s2 = read_cpu_fields()
+    idle1 = s1[3] + s1[4]
+    idle2 = s2[3] + s2[4]
+    total1 = sum(s1)
+    total2 = sum(s2)
+    diff_total = total2 - total1
+    diff_idle  = idle2 - idle1
+    if diff_total == 0:
+        return 0.0
+    return round((1 - diff_idle / diff_total) * 100, 1)
+
+def mem_info():
+    info = {}
+    with open('/proc/meminfo') as f:
+        for line in f:
+            k, _, v = line.partition(':')
+            info[k.strip()] = int(v.split()[0]) if v.strip() else 0
+    total_mb = info['MemTotal'] // 1024
+    avail_mb  = info.get('MemAvailable', info.get('MemFree', 0)) // 1024
+    return total_mb - avail_mb, total_mb
+
+def disk_info():
+    out = subprocess.check_output(['df', '-BM', '--output=used,size', '/'], text=True)
+    lines = out.strip().splitlines()
+    if len(lines) >= 2:
+        used, total = lines[1].split()
+        return int(used.rstrip('M')), int(total.rstrip('M'))
+    return 0, 0
+
+def net_info():
+    rx_total, tx_total = 0, 0
+    with open('/proc/net/dev') as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) < 10 or ':' not in parts[0]:
+                continue
+            iface = parts[0].rstrip(':')
+            if iface == 'lo':
+                continue
+            rx_total += int(parts[1])
+            tx_total += int(parts[9])
+    return rx_total, tx_total
+
+def load_avg():
+    with open('/proc/loadavg') as f:
+        return float(f.read().split()[0])
+
+cpu  = cpu_usage()
+ram_used, ram_total   = mem_info()
+disk_used, disk_total = disk_info()
+net_rx, net_tx        = net_info()
+load = load_avg()
+
+print(json.dumps({
+    'cpu_usage':       cpu,
+    'load_average':    load,
+    'ram_used_mb':     ram_used,
+    'ram_total_mb':    ram_total,
+    'disk_used_mb':    disk_used,
+    'disk_total_mb':   disk_total,
+    'network_rx_bytes': net_rx,
+    'network_tx_bytes': net_tx,
+}))
+PYEOF
+    ;;
+
+  list_peers)
+    conf=$(docker exec "${CONTAINER}" cat "${AWG_CONF}")
+    awg_out=$(docker exec "${CONTAINER}" awg show 2>/dev/null || true)
+
+    CONF_DATA="${conf}" AWG_OUT="${awg_out}" python3 << 'PYEOF'
+import json, hashlib, os, re
+
+conf    = os.environ['CONF_DATA']
+awg_out = os.environ['AWG_OUT']
+
+peers, cur = [], []
+for ln in conf.splitlines():
+    ln = ln.strip()
+    if ln == '[Peer]':
+        if cur: peers.append(dict(cur))
+        cur = []
+    elif '=' in ln and not ln.startswith('#') and ln:
+        k, _, v = ln.partition('=')
+        cur.append((k.strip(), v.strip()))
+if cur: peers.append(dict(cur))
+
+active = set(re.findall(r'peer: (.+)', awg_out))
+
+result = []
+for p in peers:
+    pk = p.get('PublicKey', '')
+    if not pk:
+        continue
+    h = hashlib.md5(pk.encode()).hexdigest()
+    uuid = '{}-{}-4{}-8{}-{}'.format(h[:8], h[8:12], h[13:16], h[17:20], h[20:32])
+    result.append({
+        'uuid': uuid,
+        'public_key': pk,
+        'allowed_ips': p.get('AllowedIPs', ''),
+        'status': 'active' if pk in active else 'disabled'
+    })
+print(json.dumps(result))
+PYEOF
+    ;;
+
+  create_peer)
+    UUID="${1:-}"
+    LABEL="${2:-}"
+
+    # Generate keypair in container
+    PRIV_KEY=$(docker exec "${CONTAINER}" awg genkey)
+    PUB_KEY=$(printf '%s' "${PRIV_KEY}" | docker exec -i "${CONTAINER}" awg pubkey)
+
+    # Generate preshared key
+    PSK=$(python3 -c "import secrets,base64; print(base64.b64encode(secrets.token_bytes(32)).decode())")
+
+    # Get server public key from interface private key
+    SERVER_PUBKEY=$(docker exec "${CONTAINER}" sh -c \
+      "grep '^PrivateKey' '${AWG_CONF}' | head -1 | awk '{print \$3}' | awg pubkey")
+
+    # Get server public IP
+    SERVER_IP=$(ip route get 8.8.8.8 2>/dev/null \
+      | awk '/src/{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')
+    [ -z "${SERVER_IP}" ] && SERVER_IP=$(hostname -I | awk '{print $1}')
+
+    # Read current config
+    CONF_DATA=$(docker exec "${CONTAINER}" cat "${AWG_CONF}")
+
+    # Build JSON and find next IP via Python (all data via env, no shell interpolation in Python)
+    RESULT=$(CONF_DATA="${CONF_DATA}" UUID="${UUID}" LABEL="${LABEL}" \
+             PRIV_KEY="${PRIV_KEY}" PUB_KEY="${PUB_KEY}" PSK="${PSK}" \
+             SERVER_PUBKEY="${SERVER_PUBKEY}" SERVER_IP="${SERVER_IP}" \
+      python3 << 'PYEOF'
+import json, os, re
+
+conf        = os.environ['CONF_DATA']
+uuid        = os.environ['UUID']
+label       = os.environ['LABEL']
+priv_key    = os.environ['PRIV_KEY']
+pub_key     = os.environ['PUB_KEY']
+psk         = os.environ['PSK']
+server_pub  = os.environ['SERVER_PUBKEY']
+server_ip   = os.environ['SERVER_IP']
+
+# Next available IP
+hosts = [int(m) for m in re.findall(r'AllowedIPs\s*=\s*10\.8\.1\.(\d+)/32', conf)]
+client_ip = f"10.8.1.{max(hosts, default=0) + 1}"
+
+def cp(key):
+    m = re.search(rf'^{key}\s*=\s*(.+)', conf, re.MULTILINE | re.IGNORECASE)
+    return m.group(1).strip() if m else ''
+
+listen_port = cp('ListenPort')
+
+print(json.dumps({
+    'uuid': uuid, 'label': label,
+    'public_key': pub_key, 'private_key': priv_key,
+    'preshared_key': psk,
+    'allowed_ips': f'{client_ip}/32',
+    'endpoint': f'{server_ip}:{listen_port}',
+    'server_public_key': server_pub,
+    'jc': cp('Jc'), 'jmin': cp('Jmin'), 'jmax': cp('Jmax'),
+    's1': cp('S1'), 's2': cp('S2'), 's3': cp('S3'), 's4': cp('S4'),
+    'h1': cp('H1'), 'h2': cp('H2'), 'h3': cp('H3'), 'h4': cp('H4'),
+    'status': 'active',
+}))
+PYEOF
+    )
+
+    # Extract client IP from result
+    CLIENT_IP=$(printf '%s' "${RESULT}" \
+      | python3 -c "import json,sys; print(json.load(sys.stdin)['allowed_ips'].split('/')[0])")
+
+    # Write PSK to temp file and add peer to live WireGuard interface
+    PSK_TMP=$(mktemp)
+    printf '%s' "${PSK}" > "${PSK_TMP}"
+    docker cp "${PSK_TMP}" "${CONTAINER}:/tmp/psk_new.key"
+    rm -f "${PSK_TMP}"
+    docker exec "${CONTAINER}" awg set awg0 peer "${PUB_KEY}" \
+      preshared-key /tmp/psk_new.key \
+      allowed-ips "${CLIENT_IP}/32" || true
+    docker exec "${CONTAINER}" rm -f /tmp/psk_new.key
+
+    # Persist to config file
+    docker exec "${CONTAINER}" sh -c \
+      "printf '\n# Label=%s UUID=%s\n[Peer]\nPublicKey = %s\nPresharedKey = %s\nAllowedIPs = %s/32\n' \
+      '${LABEL}' '${UUID}' '${PUB_KEY}' '${PSK}' '${CLIENT_IP}' >> '${AWG_CONF}'"
+
+    printf '%s\n' "${RESULT}"
+    ;;
+
+  revoke_peer)
+    UUID="${1:-}"
+    # Find and remove peer block from config by UUID comment
+    CONF_DATA=$(docker exec "${CONTAINER}" cat "${AWG_CONF}")
+    NEW_CONF=$(CONF_DATA="${CONF_DATA}" UUID="${UUID}" python3 << 'PYEOF'
+import os, re, sys
+conf = os.environ['CONF_DATA']
+uuid = os.environ['UUID']
+
+# Remove peer block that has UUID in its comment
+blocks = re.split(r'\n(?=\[)', conf)
+kept = []
+skip_next = False
+for block in blocks:
+    if f'UUID={uuid}' in block and '[Peer]' in block:
+        continue
+    kept.append(block)
+print('\n'.join(kept).rstrip() + '\n')
+PYEOF
+    )
+
+    # Write new config
+    PUB_KEY_TO_REMOVE=$(CONF_DATA="${CONF_DATA}" UUID="${UUID}" python3 << 'PYEOF'
+import os, re
+conf = os.environ['CONF_DATA']
+uuid = os.environ['UUID']
+m = re.search(rf'UUID={re.escape(uuid)}.*?\nPublicKey\s*=\s*(.+)', conf, re.DOTALL)
+print(m.group(1).strip() if m else '')
+PYEOF
+    )
+
+    printf '%s' "${NEW_CONF}" | docker exec -i "${CONTAINER}" sh -c "cat > '${AWG_CONF}'"
+
+    if [ -n "${PUB_KEY_TO_REMOVE}" ]; then
+      docker exec "${CONTAINER}" awg set awg0 peer "${PUB_KEY_TO_REMOVE}" remove || true
+    fi
+
+    echo '{"status":"revoked"}'
+    ;;
+
+  *)
+    echo "Unknown command: ${cmd}" >&2
+    exit 1
+    ;;
+esac

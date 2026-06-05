@@ -1,0 +1,38 @@
+<%# Rendered inside <turbo-frame id="server-status-ID">
+    Used by both inline page render and Turbo Stream replace responses.
+    locals: vpn_server, checking (boolean) %>
+
+<% checking ||= false %>
+
+<div class="flex flex-col gap-2">
+  <%# Status badge row %>
+  <div class="flex items-center gap-2">
+    <% if checking %>
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-500">
+        <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-zinc-400"></span>
+        проверка...
+      </span>
+    <% else %>
+      <span class="rounded-full px-2.5 py-1 text-xs font-semibold <%= state_badge_classes(vpn_server.status) %>">
+        <%= state_label(vpn_server.status) %>
+      </span>
+      <% if vpn_server.last_seen_at %>
+        <span class="text-xs text-zinc-400">
+          <%= time_ago_in_words(vpn_server.last_seen_at) %> назад
+        </span>
+      <% end %>
+    <% end %>
+  </div>
+
+  <%# SSH service indicator (from service_states if available) %>
+  <% ssh_state = vpn_server.service_states.find { |s| s.service_name == "ssh" } %>
+  <% if ssh_state && !checking %>
+    <span class="text-xs text-zinc-400">
+      SSH: <span class="font-medium <%= ssh_state.healthy? ? "text-emerald-600" : "text-red-600" %>">
+        <%= state_label(ssh_state.status) %>
+      </span>
+      <span class="text-zinc-300 mx-1">·</span>
+      <%= ssh_state.checked_at.strftime("%H:%M:%S") %>
+    </span>
+  <% end %>
+</div>
