@@ -14,6 +14,7 @@ Rails.application.routes.draw do
       post :ping,             on: :member
       get  :status,           on: :member
     end
+    resources :vpn_bypass_rules, except: :show
     resources :audit_logs, only: :index
   end
 

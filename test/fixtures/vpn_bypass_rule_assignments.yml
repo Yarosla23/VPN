@@ -1,0 +1,3 @@
+primary_ozon:
+  vpn_server: primary
+  vpn_bypass_rule: ozon

@@ -45,11 +45,15 @@ class VpnConfig < ApplicationRecord
     lines << "[Peer]"
     lines << "PublicKey = #{m["server_public_key"]}"  if m["server_public_key"].present?
     lines << "PresharedKey = #{m["preshared_key"]}"   if m["preshared_key"].present?
-    lines << "AllowedIPs = 0.0.0.0/0, ::/0"
+    lines << "AllowedIPs = #{client_allowed_ips.join(", ")}"
     lines << "Endpoint = #{endpoint}"
     lines << "PersistentKeepalive = 25"
 
     lines.join("\n")
+  end
+
+  def client_allowed_ips
+    Vpn::AllowedIpsBuilder.call(excluded_cidrs: vpn_server.vpn_bypass_cidrs)
   end
 
   def qr_svg

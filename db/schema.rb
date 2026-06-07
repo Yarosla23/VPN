@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_06_05_000001) do
+ActiveRecord::Schema[7.2].define(version: 2026_06_07_215500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pgcrypto"
   enable_extension "plpgsql"
@@ -114,6 +114,29 @@ ActiveRecord::Schema[7.2].define(version: 2026_06_05_000001) do
     t.index ["role"], name: "index_users_on_role"
   end
 
+  create_table "vpn_bypass_rule_assignments", force: :cascade do |t|
+    t.bigint "vpn_server_id", null: false
+    t.bigint "vpn_bypass_rule_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["vpn_bypass_rule_id"], name: "index_vpn_bypass_rule_assignments_on_vpn_bypass_rule_id"
+    t.index ["vpn_server_id", "vpn_bypass_rule_id"], name: "idx_on_vpn_server_id_vpn_bypass_rule_id_cc1ff0bce5", unique: true
+    t.index ["vpn_server_id"], name: "index_vpn_bypass_rule_assignments_on_vpn_server_id"
+  end
+
+  create_table "vpn_bypass_rules", force: :cascade do |t|
+    t.string "name", null: false
+    t.text "description"
+    t.jsonb "domains", default: [], null: false
+    t.jsonb "cidrs", default: [], null: false
+    t.boolean "enabled", default: true, null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["enabled"], name: "index_vpn_bypass_rules_on_enabled"
+    t.index ["position"], name: "index_vpn_bypass_rules_on_position"
+  end
+
   create_table "vpn_configs", force: :cascade do |t|
     t.uuid "uuid", default: -> { "gen_random_uuid()" }, null: false
     t.bigint "vpn_server_id", null: false
@@ -163,6 +186,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_06_05_000001) do
   add_foreign_key "server_metrics", "vpn_servers"
   add_foreign_key "service_states", "vpn_servers"
   add_foreign_key "telegram_accounts", "users"
+  add_foreign_key "vpn_bypass_rule_assignments", "vpn_bypass_rules"
+  add_foreign_key "vpn_bypass_rule_assignments", "vpn_servers"
   add_foreign_key "vpn_configs", "users"
   add_foreign_key "vpn_configs", "vpn_servers"
 end

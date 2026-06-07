@@ -1,0 +1,120 @@
+<% content_for :title, "Белые списки VPN" %>
+
+<section class="space-y-6">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-zinc-950">Белые списки VPN</h1>
+      <p class="mt-1 text-sm text-zinc-500">Российские сервисы и сети, которые должны обходить VPN.</p>
+    </div>
+    <%= link_to "Добавить правило", new_admin_vpn_bypass_rule_path,
+        class: "inline-flex items-center rounded-2xl bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-700" %>
+  </div>
+
+  <div class="grid gap-4 md:grid-cols-3">
+    <div class="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">Активных правил</p>
+      <p class="mt-3 text-3xl font-semibold text-zinc-950"><%= @vpn_bypass_rules.count(&:enabled?) %></p>
+    </div>
+    <div class="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">Исключенных CIDR</p>
+      <p class="mt-3 text-3xl font-semibold text-zinc-950"><%= @enabled_cidrs_count %></p>
+    </div>
+    <div class="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <p class="text-xs font-medium uppercase tracking-wide text-zinc-400">Привязок к серверам</p>
+      <p class="mt-3 text-3xl font-semibold text-zinc-950"><%= @assignments_count %></p>
+    </div>
+  </div>
+
+  <div class="rounded-3xl border border-zinc-200 bg-white shadow-sm">
+    <div class="border-b border-zinc-100 px-6 py-4">
+      <h2 class="text-sm font-semibold text-zinc-950">Правила</h2>
+    </div>
+
+    <% if @vpn_bypass_rules.any? %>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-zinc-100 text-sm">
+          <thead class="bg-zinc-50 text-left text-xs font-medium uppercase tracking-wide text-zinc-400">
+            <tr>
+              <th class="px-5 py-3">Название</th>
+              <th class="px-5 py-3">Домены</th>
+              <th class="px-5 py-3">CIDR</th>
+              <th class="px-5 py-3">Серверы</th>
+              <th class="px-5 py-3">Статус</th>
+              <th class="px-5 py-3"></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-zinc-100">
+            <% @vpn_bypass_rules.each do |rule| %>
+              <tr class="align-top">
+                <td class="px-5 py-4">
+                  <p class="font-medium text-zinc-950"><%= rule.name %></p>
+                  <% if rule.description.present? %>
+                    <p class="mt-1 max-w-80 text-xs text-zinc-500"><%= rule.description %></p>
+                  <% end %>
+                </td>
+                <td class="px-5 py-4">
+                  <div class="flex max-w-96 flex-wrap gap-1.5">
+                    <% rule.domains.first(6).each do |domain| %>
+                      <span class="rounded-full bg-zinc-100 px-2.5 py-1 font-mono text-xs text-zinc-700"><%= domain %></span>
+                    <% end %>
+                    <% if rule.domains.size > 6 %>
+                      <span class="rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-500">+<%= rule.domains.size - 6 %></span>
+                    <% end %>
+                  </div>
+                </td>
+                <td class="px-5 py-4">
+                  <% if rule.cidrs.any? %>
+                    <div class="flex max-w-80 flex-wrap gap-1.5">
+                      <% rule.cidrs.first(4).each do |cidr| %>
+                        <span class="rounded-full bg-sky-50 px-2.5 py-1 font-mono text-xs text-sky-800"><%= cidr %></span>
+                      <% end %>
+                      <% if rule.cidrs.size > 4 %>
+                        <span class="rounded-full bg-sky-50 px-2.5 py-1 text-xs text-sky-700">+<%= rule.cidrs.size - 4 %></span>
+                      <% end %>
+                    </div>
+                  <% else %>
+                    <span class="text-xs text-zinc-400">Не заданы</span>
+                  <% end %>
+                </td>
+                <td class="px-5 py-4">
+                  <% assigned_servers = rule.vpn_servers.sort_by(&:name) %>
+                  <% if assigned_servers.any? %>
+                    <div class="flex max-w-80 flex-wrap gap-1.5">
+                      <% assigned_servers.first(4).each do |server| %>
+                        <span class="rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-700"><%= server.name %></span>
+                      <% end %>
+                      <% if assigned_servers.size > 4 %>
+                        <span class="rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-500">+<%= assigned_servers.size - 4 %></span>
+                      <% end %>
+                    </div>
+                  <% else %>
+                    <span class="text-xs text-zinc-400">Не привязано</span>
+                  <% end %>
+                </td>
+                <td class="px-5 py-4">
+                  <% state = rule.enabled? ? "active" : "disabled" %>
+                  <span class="rounded-full px-2.5 py-1 text-xs font-semibold <%= state_badge_classes(state) %>">
+                    <%= rule.enabled? ? "Включено" : "Отключено" %>
+                  </span>
+                </td>
+                <td class="px-5 py-4 text-right">
+                  <div class="flex justify-end gap-3">
+                    <%= link_to "Редактировать", edit_admin_vpn_bypass_rule_path(rule), class: "text-zinc-700 hover:text-zinc-950" %>
+                    <%= button_to "Удалить", admin_vpn_bypass_rule_path(rule), method: :delete,
+                        class: "text-red-600 hover:text-red-700",
+                        form: { data: { turbo_confirm: "Удалить правило #{rule.name}?" } } %>
+                  </div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <div class="px-6 py-10">
+        <p class="text-sm font-medium text-zinc-950">Правил пока нет</p>
+        <p class="mt-1 text-sm text-zinc-500">Добавьте сервисы и CIDR-сети для исключения из клиентских конфигов.</p>
+      </div>
+    <% end %>
+  </div>
+</section>

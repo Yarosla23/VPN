@@ -1,6 +1,7 @@
 module Admin
   class VpnServersController < BaseController
     before_action :set_vpn_server, only: %i[show edit update sync_configs refresh_monitoring deploy_script ping status]
+    before_action :load_form_data, only: %i[new create edit update]
 
     def index
       authorize VpnServer
@@ -22,7 +23,8 @@ module Admin
         ssh_port: 22,
         ssh_user: "root",
         ssh_verify_host_key: "never",
-        command_wrapper: "/usr/local/sbin/andvpn-admin"
+        command_wrapper: "/usr/local/sbin/andvpn-admin",
+        vpn_bypass_rule_ids: @vpn_bypass_rules.enabled.ids
       )
     end
 
@@ -131,10 +133,15 @@ module Admin
       @vpn_server = policy_scope(VpnServer).find(params[:id])
     end
 
+    def load_form_data
+      @vpn_bypass_rules = VpnBypassRule.ordered
+    end
+
     def vpn_server_params
       params.require(:vpn_server).permit(
         :name, :host, :ssh_port, :ssh_user, :vpn_type, :status,
-        :ssh_password, :ssh_private_key, :ssh_verify_host_key, :command_wrapper
+        :ssh_password, :ssh_private_key, :ssh_verify_host_key, :command_wrapper,
+        vpn_bypass_rule_ids: []
       )
     end
   end

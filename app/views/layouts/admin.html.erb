@@ -35,6 +35,9 @@
             <%= admin_nav_link_to "Дашборд", admin_root_path, active: current_page?(admin_root_path) %>
             <%= admin_nav_link_to "VPN-серверы", admin_vpn_servers_path, active: controller_name == "vpn_servers" %>
             <%= admin_nav_link_to "VPN-конфиги", admin_vpn_configs_path, active: controller_name == "vpn_configs" %>
+            <% if policy(VpnBypassRule).index? %>
+              <%= admin_nav_link_to "Белые списки VPN", admin_vpn_bypass_rules_path, active: controller_name == "vpn_bypass_rules" %>
+            <% end %>
             <%= admin_nav_link_to "Журнал аудита", admin_audit_logs_path, active: controller_name == "audit_logs" %>
           </nav>
 

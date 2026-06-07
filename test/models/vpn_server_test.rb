@@ -12,4 +12,8 @@ class VpnServerTest < ActiveSupport::TestCase
     assert_not duplicate.valid?
     assert_includes duplicate.errors[:host], "has already been taken"
   end
+
+  test "returns cidrs from assigned enabled bypass rules" do
+    assert_equal [ "203.0.113.0/24" ], vpn_servers(:primary).vpn_bypass_cidrs
+  end
 end

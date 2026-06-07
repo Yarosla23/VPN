@@ -1,0 +1,10 @@
+<% content_for :title, "Новое правило белого списка" %>
+
+<section class="space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold text-zinc-950">Новое правило белого списка</h1>
+    <p class="mt-1 text-sm text-zinc-500">Добавьте сервис и сети, которые клиентские конфиги будут обходить без VPN.</p>
+  </div>
+
+  <%= render "form", vpn_bypass_rule: @vpn_bypass_rule %>
+</section>

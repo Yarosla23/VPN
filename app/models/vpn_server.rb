@@ -11,6 +11,8 @@ class VpnServer < ApplicationRecord
   has_many :server_metrics, dependent: :delete_all
   has_many :service_states, dependent: :delete_all
   has_many :audit_logs, as: :auditable, dependent: :nullify
+  has_many :vpn_bypass_rule_assignments, dependent: :delete_all
+  has_many :vpn_bypass_rules, through: :vpn_bypass_rule_assignments
 
   validates :name, :host, :ssh_user, presence: true
   validates :name, length: { maximum: 120 }
@@ -31,7 +33,11 @@ class VpnServer < ApplicationRecord
   def ssh_masked_password
     return nil if ssh_password.blank?
 
-    "#{ssh_password[0..1]}#{"*" * [ssh_password.length - 2, 6].min}"
+    "#{ssh_password[0..1]}#{"*" * [ ssh_password.length - 2, 6 ].min}"
+  end
+
+  def vpn_bypass_cidrs
+    vpn_bypass_rules.enabled.ordered.pluck(:cidrs).flatten.compact_blank
   end
 
   private

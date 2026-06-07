@@ -84,6 +84,17 @@
           <dd class="mt-1 font-mono text-sm font-medium text-zinc-950"><%= @vpn_config.endpoint %></dd>
         </div>
         <div>
+          <dt class="text-xs text-zinc-400">Маршрутизация клиента</dt>
+          <dd class="mt-1 text-sm font-medium text-zinc-950">
+            <% server_bypass_cidrs_count = @vpn_config.vpn_server.vpn_bypass_cidrs.size %>
+            <%= server_bypass_cidrs_count.positive? ? "Split tunnel, #{server_bypass_cidrs_count} CIDR исключено" : "Полный туннель" %>
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-zinc-400">AllowedIPs</dt>
+          <dd class="mt-1 text-sm font-medium text-zinc-950"><%= @vpn_config.client_allowed_ips.size %> сетей</dd>
+        </div>
+        <div>
           <dt class="text-xs text-zinc-400">Создан</dt>
           <dd class="mt-1 text-sm text-zinc-600"><%= l(@vpn_config.created_at, format: :long) %></dd>
         </div>

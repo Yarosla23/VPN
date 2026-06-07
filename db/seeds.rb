@@ -10,5 +10,8 @@ admin.assign_attributes(
 admin.password = admin_password if admin.new_record?
 admin.save!
 
+VpnBypassRule.seed_defaults!
+
 puts "Admin user ready: #{admin.email}"
+puts "VPN bypass rules ready: #{VpnBypassRule.count}"
 puts "Add VPN servers via the admin UI at /admin/vpn_servers/new"

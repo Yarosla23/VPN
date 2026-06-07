@@ -1,0 +1,99 @@
+<%= form_with model: [:admin, vpn_bypass_rule], class: "space-y-6" do |form| %>
+  <% if vpn_bypass_rule.errors.any? %>
+    <div class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+      <p class="font-semibold">Не удалось сохранить правило.</p>
+      <ul class="mt-2 list-disc space-y-1 pl-4">
+        <% vpn_bypass_rule.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <div class="rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm">
+    <div class="grid gap-5 lg:grid-cols-4">
+      <div class="space-y-2 lg:col-span-2">
+        <%= form.label :name, "Название", class: "text-sm font-medium text-zinc-700" %>
+        <%= form.text_field :name, placeholder: "Ozon", class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm focus:border-zinc-500 focus:outline-none" %>
+      </div>
+
+      <div class="space-y-2">
+        <%= form.label :position, "Порядок", class: "text-sm font-medium text-zinc-700" %>
+        <%= form.number_field :position, class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm focus:border-zinc-500 focus:outline-none" %>
+      </div>
+
+      <div class="flex items-end">
+        <label class="inline-flex items-center gap-2 rounded-2xl border border-zinc-200 px-4 py-3 text-sm font-medium text-zinc-700">
+          <%= form.check_box :enabled, class: "h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500" %>
+          Включено
+        </label>
+      </div>
+    </div>
+
+    <div class="mt-5 space-y-2">
+      <%= form.label :description, "Описание", class: "text-sm font-medium text-zinc-700" %>
+      <%= form.text_area :description, rows: 3, class: "w-full rounded-2xl border border-zinc-300 px-4 py-3 text-sm focus:border-zinc-500 focus:outline-none" %>
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm">
+      <div>
+        <%= form.label :domains_text, "Домены сервиса", class: "text-sm font-semibold text-zinc-950" %>
+        <p class="mt-1 text-xs text-zinc-500">По одному домену или маске на строку. Это справочник для настройки правила.</p>
+      </div>
+      <%= form.text_area :domains_text,
+          rows: 14,
+          placeholder: "ozon.ru\n*.ozon.ru",
+          class: "mt-4 w-full rounded-2xl border border-zinc-300 px-4 py-3 font-mono text-sm focus:border-zinc-500 focus:outline-none" %>
+    </div>
+
+    <div class="rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm">
+      <div>
+        <%= form.label :cidrs_text, "CIDR для исключения из VPN", class: "text-sm font-semibold text-zinc-950" %>
+        <p class="mt-1 text-xs text-zinc-500">Эти сети реально исключаются из `AllowedIPs` в скачиваемых конфигах.</p>
+      </div>
+      <%= form.text_area :cidrs_text,
+          rows: 14,
+          placeholder: "203.0.113.0/24\n2001:db8::/32",
+          class: "mt-4 w-full rounded-2xl border border-zinc-300 px-4 py-3 font-mono text-sm focus:border-zinc-500 focus:outline-none" %>
+    </div>
+  </div>
+
+  <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+    WireGuard/AmneziaWG применяет маршруты по IP-сетям. Домены помогают вести список сервисов, но без CIDR правило не меняет маршрутизацию клиента.
+  </div>
+
+  <div class="rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm">
+    <div>
+      <h2 class="text-base font-semibold text-zinc-950">Привязка к серверам</h2>
+      <p class="mt-1 text-sm text-zinc-500">Отмеченные серверы будут применять этот белый список в новых скачиваемых конфигах.</p>
+    </div>
+
+    <% if @vpn_servers.any? %>
+      <div class="mt-4 grid gap-3 lg:grid-cols-2">
+        <%= form.collection_check_boxes :vpn_server_ids, @vpn_servers, :id, :name do |builder| %>
+          <% server = builder.object %>
+          <label class="flex items-start gap-3 rounded-2xl border border-zinc-200 p-4 text-sm transition hover:border-zinc-300 hover:bg-zinc-50">
+            <%= builder.check_box(class: "mt-0.5 h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500") %>
+            <span class="min-w-0">
+              <span class="font-medium text-zinc-950"><%= server.name %></span>
+              <span class="mt-1 block break-all font-mono text-xs text-zinc-500"><%= server.host %></span>
+            </span>
+          </label>
+        <% end %>
+      </div>
+    <% else %>
+      <p class="mt-4 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-600">
+        VPN-серверы еще не созданы. Правило можно будет привязать позже.
+      </p>
+    <% end %>
+  </div>
+
+  <div class="flex flex-wrap gap-3">
+    <%= form.submit vpn_bypass_rule.persisted? ? "Сохранить изменения" : "Создать правило",
+        class: "inline-flex items-center rounded-2xl bg-zinc-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-zinc-700" %>
+    <%= link_to "Отмена", admin_vpn_bypass_rules_path,
+        class: "inline-flex items-center rounded-2xl border border-zinc-300 px-5 py-3 text-sm font-medium text-zinc-700 transition hover:border-zinc-400" %>
+  </div>
+<% end %>

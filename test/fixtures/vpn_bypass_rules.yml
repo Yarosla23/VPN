@@ -1,0 +1,21 @@
+ozon:
+  name: Ozon
+  description: Marketplace bypass
+  domains:
+    - ozon.ru
+    - "*.ozon.ru"
+  cidrs:
+    - 203.0.113.0/24
+  enabled: true
+  position: 1
+
+disabled_vk:
+  name: VK
+  description: Disabled bypass
+  domains:
+    - vk.com
+    - "*.vk.com"
+  cidrs:
+    - 198.51.100.0/24
+  enabled: false
+  position: 2
