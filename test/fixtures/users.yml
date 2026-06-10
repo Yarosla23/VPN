@@ -8,13 +8,11 @@ admin:
   email: admin@example.com
   encrypted_password: ""
   name: Admin User
-  role: 0
   active: true
 
-viewer:
-  email: viewer@example.com
+user:
+  email: user@example.com
   encrypted_password: ""
-  name: Viewer User
-  role: 2
+  name: Regular User
   active: true
 # column: value

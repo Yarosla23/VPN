@@ -9,25 +9,21 @@
       <p class="mt-1 font-mono text-xs text-zinc-400"><%= @vpn_config.uuid %></p>
     </div>
     <div class="flex flex-wrap gap-2">
-      <% if @vpn_config.has_client_key? && policy(@vpn_config).download_config? %>
+      <% if @vpn_config.has_client_key? %>
         <%= link_to download_config_admin_vpn_config_path(@vpn_config),
             class: "inline-flex items-center gap-2 rounded-2xl bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-700" do %>
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4">
             <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z"/>
             <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z"/>
           </svg>
-          Скачать .conf
+          Скачать <%= @vpn_config.xray? ? ".json" : ".conf" %>
         <% end %>
       <% end %>
-      <% if policy(@vpn_config).update? %>
-        <%= link_to "Редактировать", edit_admin_vpn_config_path(@vpn_config),
-            class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400" %>
-      <% end %>
-      <% if policy(@vpn_config).destroy? %>
-        <%= button_to "Удалить", admin_vpn_config_path(@vpn_config), method: :delete,
-            class: "inline-flex items-center rounded-2xl border border-red-200 px-4 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50",
-            form: { data: { turbo_confirm: "Удалить этот конфиг безвозвратно?" } } %>
-      <% end %>
+      <%= link_to "Редактировать", edit_admin_vpn_config_path(@vpn_config),
+          class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400" %>
+      <%= button_to "Удалить", admin_vpn_config_path(@vpn_config), method: :delete,
+          class: "inline-flex items-center rounded-2xl border border-red-200 px-4 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50",
+          form: { data: { turbo_confirm: "Удалить этот конфиг безвозвратно?" } } %>
     </div>
   </div>
 
@@ -38,7 +34,7 @@
     <div class="flex flex-col items-center justify-center rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
       <% if @vpn_config.has_client_key? %>
         <div class="w-full max-w-55"><%= @vpn_config.qr_svg&.html_safe %></div>
-        <p class="mt-3 text-center text-xs text-zinc-400">Отсканируйте в AmneziaVPN</p>
+        <p class="mt-3 text-center text-xs text-zinc-400">Отсканируйте в совместимом клиенте</p>
       <% else %>
         <div class="flex flex-col items-center gap-3 py-8 text-zinc-400">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-12 w-12 opacity-30">
@@ -66,6 +62,10 @@
           <dd class="mt-1 text-sm font-medium text-zinc-950">
             <%= link_to @vpn_config.vpn_server.name, admin_vpn_server_path(@vpn_config.vpn_server), class: "hover:underline" %>
           </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-zinc-400">Тип</dt>
+          <dd class="mt-1 text-sm font-medium text-zinc-950"><%= @vpn_config.xray? ? "Xray" : "AmneziaWG" %></dd>
         </div>
         <div>
           <dt class="text-xs text-zinc-400">Назначенный пользователь</dt>

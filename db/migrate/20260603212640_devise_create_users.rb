@@ -33,7 +33,6 @@ class DeviseCreateUsers < ActiveRecord::Migration[7.2]
       # t.datetime :locked_at
 
       t.string :name, null: false, default: ""
-      t.integer :role, null: false, default: 2
       t.boolean :active, null: false, default: true
       t.datetime :last_sign_in_at
 
@@ -41,7 +40,6 @@ class DeviseCreateUsers < ActiveRecord::Migration[7.2]
     end
 
     add_index :users, :email,                unique: true
-    add_index :users, :role
     add_index :users, :reset_password_token, unique: true
     # add_index :users, :confirmation_token,   unique: true
     # add_index :users, :unlock_token,         unique: true

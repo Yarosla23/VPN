@@ -3,20 +3,16 @@
 <section class="space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <p class="text-sm text-zinc-500">Зарегистрировано серверов: <%= @vpn_servers.size %></p>
-    <% if policy(VpnServer).create? %>
-      <%= link_to "Добавить сервер", new_admin_vpn_server_path,
-          class: "inline-flex items-center rounded-2xl bg-zinc-900 px-4 py-3 text-sm font-medium text-white transition hover:bg-zinc-700" %>
-    <% end %>
+    <%= link_to "Добавить сервер", new_admin_vpn_server_path,
+        class: "inline-flex items-center rounded-2xl bg-zinc-900 px-4 py-3 text-sm font-medium text-white transition hover:bg-zinc-700" %>
   </div>
 
   <% if @vpn_servers.empty? %>
     <div class="rounded-[28px] border border-dashed border-zinc-300 bg-white p-12 text-center">
       <p class="text-base font-semibold text-zinc-950">Серверов пока нет</p>
       <p class="mt-2 text-sm text-zinc-500">Добавьте первый VPN-сервер, чтобы начать работу.</p>
-      <% if policy(VpnServer).create? %>
-        <%= link_to "Добавить сервер", new_admin_vpn_server_path,
-            class: "mt-5 inline-flex items-center rounded-2xl bg-zinc-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-zinc-700" %>
-      <% end %>
+      <%= link_to "Добавить сервер", new_admin_vpn_server_path,
+          class: "mt-5 inline-flex items-center rounded-2xl bg-zinc-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-zinc-700" %>
     </div>
   <% else %>
     <div class="grid gap-5 lg:grid-cols-2">
@@ -26,11 +22,10 @@
           configs_count = server.vpn_configs.size
           active_count  = server.vpn_configs.count { |c| c.status == "active" }
           no_creds      = server.ssh_password.blank? && server.ssh_private_key.blank?
-          can_ping      = policy(server).ping?
         %>
         <article class="rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm flex flex-col gap-4"
                  <%# Auto-ping disabled on index to avoid many parallel SSH connections %>
-                 data-controller="<%= can_ping && !no_creds ? "server-ping" : "" %>"
+                 data-controller="<%= !no_creds ? "server-ping" : "" %>"
                  data-server-ping-ping-url-value="<%= ping_admin_vpn_server_path(server) %>"
                  data-server-ping-status-url-value="<%= status_admin_vpn_server_path(server) %>"
                  data-server-ping-auto-value="false">
@@ -88,21 +83,17 @@
             <%= link_to "Открыть", admin_vpn_server_path(server),
                 class: "inline-flex items-center rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-zinc-700" %>
 
-            <% if can_ping && !no_creds %>
+            <% unless no_creds %>
               <button data-action="server-ping#triggerPing"
                       class="inline-flex items-center rounded-xl border border-zinc-300 px-3.5 py-2 text-xs font-medium text-zinc-700 transition hover:border-zinc-400">
                 Проверить
               </button>
             <% end %>
 
-            <% if policy(server).sync_configs? %>
-              <%= button_to "Синхронизировать", sync_configs_admin_vpn_server_path(server), method: :post,
-                  class: "inline-flex items-center rounded-xl border border-zinc-300 px-3.5 py-2 text-xs font-medium text-zinc-700 transition hover:border-zinc-400" %>
-            <% end %>
-            <% if policy(server).update? %>
-              <%= link_to "Редактировать", edit_admin_vpn_server_path(server),
-                  class: "inline-flex items-center rounded-xl border border-zinc-300 px-3.5 py-2 text-xs font-medium text-zinc-700 transition hover:border-zinc-400" %>
-            <% end %>
+            <%= button_to "Синхронизировать", sync_configs_admin_vpn_server_path(server), method: :post,
+                class: "inline-flex items-center rounded-xl border border-zinc-300 px-3.5 py-2 text-xs font-medium text-zinc-700 transition hover:border-zinc-400" %>
+            <%= link_to "Редактировать", edit_admin_vpn_server_path(server),
+                class: "inline-flex items-center rounded-xl border border-zinc-300 px-3.5 py-2 text-xs font-medium text-zinc-700 transition hover:border-zinc-400" %>
           </div>
         </article>
       <% end %>

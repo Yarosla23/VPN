@@ -19,4 +19,13 @@ class VpnConfigTest < ActiveSupport::TestCase
     assert_not_includes allowed_ips, "203.0.113.0/24"
     assert_includes allowed_ips, "::/0"
   end
+
+  test "builds xray client json" do
+    config = vpn_configs(:xray_config)
+    payload = JSON.parse(config.config_file_content)
+
+    assert_equal "json", config.config_filename.split(".").last
+    assert_equal "proxy", payload.fetch("outbounds").first.fetch("tag")
+    assert_includes payload.dig("routing", "rules").first.fetch("domain"), "domain:ozon.ru"
+  end
 end

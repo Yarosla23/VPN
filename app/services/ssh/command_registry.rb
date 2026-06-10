@@ -9,11 +9,16 @@ module Ssh
       metrics: [],
       awg_status: [],
       list_peers: [],
+      list_xray_clients: [],
       create_peer: %i[uuid label],
-      activate_peer: [:uuid],
-      disable_peer: [:uuid],
-      revoke_peer: [:uuid],
-      render_config: [:uuid],
+      create_xray_client: %i[uuid label],
+      install_xray: [],
+      xray_diagnostics: [],
+      xray_self_test: [ :uuid ],
+      activate_peer: [ :uuid ],
+      disable_peer: [ :uuid ],
+      revoke_peer: [ :uuid ],
+      render_config: [ :uuid ],
       bbr_status: [],
       xray_status: []
     }.freeze
@@ -24,7 +29,7 @@ module Ssh
         raise ArgumentError, "Unknown SSH command: #{command_name}"
       end
 
-      argv = [wrapper_path(vpn_server), command_name.to_s]
+      argv = [ wrapper_path(vpn_server), command_name.to_s ]
       expected_args.each do |arg_name|
         argv << validate_arg!(arg_name, args.fetch(arg_name))
       end

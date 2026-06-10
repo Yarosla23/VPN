@@ -1,25 +1,29 @@
 module Admin
   class DashboardController < BaseController
-    def show
-      authorize :dashboard, :show?
+    DashboardData = Data.define(:vpn_servers, :config_status_counts, :audit_logs_count, :vpn_configs, :recent_audit_logs)
 
-      @vpn_servers = policy_scope(VpnServer).order(:name)
-      @primary_server = @vpn_servers.first
-      @vpn_configs_count = policy_scope(VpnConfig).count
-      @vpn_configs = policy_scope(VpnConfig).includes(:user, :vpn_server).order(created_at: :desc).limit(5)
-      @config_status_counts = policy_scope(VpnConfig).group(:status).count
-      @audit_logs_count = policy_scope(AuditLog).count
-      @recent_audit_logs = policy_scope(AuditLog).includes(:user, :auditable).order(occurred_at: :desc).limit(6)
-      @service_states = ServiceState.joins(:vpn_server).merge(policy_scope(VpnServer)).includes(:vpn_server).order(:service_name).limit(12)
-      @primary_service_states = @primary_server ? @primary_server.service_states.order(:service_name).index_by(&:service_name) : {}
-      @latest_metrics = ServerMetric
-        .joins(:vpn_server)
-        .merge(policy_scope(VpnServer))
-        .includes(:vpn_server)
-        .order(collected_at: :desc)
-        .limit(3)
-      @metric_history = @primary_server ? @primary_server.server_metrics.order(:collected_at).last(12) : []
-      @latest_primary_metric = @metric_history.last
+    def show
+      render :show, locals: { dashboard: dashboard_data }
+    end
+
+    private
+
+    def dashboard_data
+      DashboardData.new(
+        vpn_servers: VpnServer.includes(:service_states).order(:name),
+        config_status_counts: VpnConfig.group(:status).count,
+        audit_logs_count: AuditLog.count,
+        vpn_configs: recent_vpn_configs,
+        recent_audit_logs:
+      )
+    end
+
+    def recent_vpn_configs
+      VpnConfig.includes(:user, :vpn_server).order(created_at: :desc).limit(5)
+    end
+
+    def recent_audit_logs
+      AuditLog.includes(:user, :auditable).order(occurred_at: :desc).limit(6)
     end
   end
 end

@@ -22,6 +22,7 @@ module Vpn
       vpn_config = @vpn_server.vpn_configs.new(
         uuid: SecureRandom.uuid,
         name: @attributes.fetch(:name),
+        vpn_type: @attributes.fetch(:vpn_type, @vpn_server.vpn_type),
         user: @attributes[:user],
         assigned_to_label: remote_label,
         status: :draft
@@ -31,7 +32,7 @@ module Vpn
         return Result.new(success: false, vpn_config:, message: "Validation failed.")
       end
 
-      result = @ssh.execute(:create_peer, uuid: vpn_config.uuid, label: remote_label)
+      result = @ssh.execute(create_command, uuid: vpn_config.uuid, label: remote_label)
       unless result.success?
         vpn_config.errors.add(:base, result.stderr.presence || "Remote create_peer failed")
         audit_failure(vpn_config, result.stderr.presence || "Remote create_peer failed")
@@ -40,6 +41,7 @@ module Vpn
 
       remote_payload = extract_remote_payload(result.stdout)
       attributes = RemoteConfigPayload.build(remote_payload:, vpn_server: @vpn_server)
+      attributes[:vpn_type] = vpn_type
       vpn_config.assign_attributes(attributes.except(:metadata, :vpn_server))
       vpn_config.metadata = attributes.fetch(:metadata)
       vpn_config.save!
@@ -83,6 +85,14 @@ module Vpn
       return payload.fetch("config") if payload.is_a?(Hash) && payload["config"].is_a?(Hash)
 
       raise KeyError, "Remote payload must include config data"
+    end
+
+    def create_command
+      vpn_type == "xray" ? :create_xray_client : :create_peer
+    end
+
+    def vpn_type
+      @attributes.fetch(:vpn_type, @vpn_server.vpn_type).to_s
     end
 
     def audit_failure(vpn_config, message)

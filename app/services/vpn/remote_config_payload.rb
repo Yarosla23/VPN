@@ -1,7 +1,7 @@
 module Vpn
   class RemoteConfigPayload
     KNOWN_KEYS = %w[
-      uuid name label public_key allowed_ips endpoint status activated_at disabled_at revoked_at
+      uuid name label public_key allowed_ips endpoint status activated_at disabled_at revoked_at vpn_type protocol
     ].freeze
 
     def self.build(remote_payload:, vpn_server:)
@@ -11,6 +11,7 @@ module Vpn
       {
         uuid:,
         vpn_server:,
+        vpn_type: normalize_vpn_type(payload["vpn_type"].presence || payload["protocol"].presence || vpn_server.vpn_type),
         name: payload["name"].presence || payload["label"].presence || "Config #{uuid.first(8)}",
         assigned_to_label: payload["label"].presence,
         public_key: payload["public_key"].presence,
@@ -44,6 +45,10 @@ module Vpn
       else
         :draft
       end
+    end
+
+    def self.normalize_vpn_type(raw_type)
+      raw_type.to_s.include?("xray") ? :xray : :amneziawg
     end
 
     def self.parse_time(value)

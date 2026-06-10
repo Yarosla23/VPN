@@ -18,10 +18,9 @@ module Vpn
     end
 
     def call
-      result = @ssh.execute(:list_peers)
-      return failure!(result.stderr.presence || "Config sync failed") unless result.success?
+      remote_configs, successful_commands = fetch_remote_configs
+      return failure!("Config sync failed") if successful_commands.zero?
 
-      remote_configs = extract_remote_configs(result.stdout)
       created_count = 0
       updated_count = 0
 
@@ -75,6 +74,19 @@ module Vpn
       else
         []
       end
+    end
+
+    def fetch_remote_configs
+      successful_commands = 0
+      configs = %i[list_peers list_xray_clients].flat_map do |command_name|
+        result = @ssh.execute(command_name)
+        next [] unless result.success?
+
+        successful_commands += 1
+        extract_remote_configs(result.stdout)
+      end
+
+      [ configs, successful_commands ]
     end
 
     def failure!(message)

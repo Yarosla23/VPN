@@ -23,21 +23,14 @@
 
           <div class="mt-5 rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
             <p class="text-sm font-medium text-zinc-950"><%= current_user.name.presence || current_user.email %></p>
-            <div class="mt-2 flex items-center gap-2">
-              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold <%= role_badge_classes(current_user.role) %>">
-                <%= role_label(current_user.role) %>
-              </span>
-              <span class="text-xs text-zinc-500"><%= current_user.email %></span>
-            </div>
+            <p class="mt-2 text-xs text-zinc-500"><%= current_user.email %></p>
           </div>
 
           <nav class="mt-5 space-y-1">
             <%= admin_nav_link_to "Дашборд", admin_root_path, active: current_page?(admin_root_path) %>
             <%= admin_nav_link_to "VPN-серверы", admin_vpn_servers_path, active: controller_name == "vpn_servers" %>
             <%= admin_nav_link_to "VPN-конфиги", admin_vpn_configs_path, active: controller_name == "vpn_configs" %>
-            <% if policy(VpnBypassRule).index? %>
-              <%= admin_nav_link_to "Белые списки VPN", admin_vpn_bypass_rules_path, active: controller_name == "vpn_bypass_rules" %>
-            <% end %>
+            <%= admin_nav_link_to "Белые списки VPN", admin_vpn_bypass_rules_path, active: controller_name == "vpn_bypass_rules" %>
             <%= admin_nav_link_to "Журнал аудита", admin_audit_logs_path, active: controller_name == "audit_logs" %>
           </nav>
 

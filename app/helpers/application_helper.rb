@@ -26,17 +26,6 @@ module ApplicationHelper
     link_to label, path, class: "#{base_classes} #{state_classes}"
   end
 
-  def role_badge_classes(role)
-    case role.to_s
-    when "admin"
-      "bg-emerald-100 text-emerald-800"
-    when "operator"
-      "bg-sky-100 text-sky-800"
-    else
-      "bg-zinc-200 text-zinc-700"
-    end
-  end
-
   def state_badge_classes(state)
     case state.to_s
     when "active", "healthy", "processed", "success"
@@ -56,22 +45,19 @@ module ApplicationHelper
     t("states.#{state}", default: state.to_s.humanize)
   end
 
-  def role_label(role)
-    t("roles.#{role}", default: role.to_s.humanize)
-  end
-
   def channel_label(channel)
     t("channels.#{channel}", default: channel.to_s.humanize)
   end
 
   def ssh_auth_method_label(vpn_server, no_credentials: false)
-    key = if no_credentials
-            :not_set
-          elsif vpn_server.ssh_auth_method == :key
-            :key
-          else
-            :password
-          end
+    key =
+      if no_credentials
+        :not_set
+      elsif vpn_server.ssh_auth_method == :key
+        :key
+      else
+        :password
+      end
 
     t("ssh.auth_methods.#{key}")
   end

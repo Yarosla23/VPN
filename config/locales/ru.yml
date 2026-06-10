@@ -179,7 +179,6 @@ ru:
         password: "Пароль"
         remember_me: "Запомнить меня"
         name: "Имя"
-        role: "Роль"
         active: "Активен"
       vpn_server:
         name: "Название"
@@ -237,10 +236,6 @@ ru:
     system: "Система"
     total: "всего"
     unassigned: "Не назначен"
-  roles:
-    admin: "Администратор"
-    operator: "Оператор"
-    viewer: "Наблюдатель"
   states:
     active: "Активен"
     healthy: "Исправен"
