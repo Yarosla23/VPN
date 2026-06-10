@@ -1,5 +1,5 @@
 class VpnServer < ApplicationRecord
-  enum :vpn_type, { amneziawg: "amneziawg" }, default: :amneziawg
+  enum :vpn_type, { amneziawg: "amneziawg", xray: "xray" }, default: :amneziawg
   enum :status, {
     active: "active",
     degraded: "degraded",
@@ -38,6 +38,10 @@ class VpnServer < ApplicationRecord
 
   def vpn_bypass_cidrs
     vpn_bypass_rules.enabled.ordered.pluck(:cidrs).flatten.compact_blank
+  end
+
+  def vpn_bypass_domains
+    vpn_bypass_rules.enabled.ordered.pluck(:domains).flatten.compact_blank
   end
 
   private

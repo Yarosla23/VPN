@@ -5,9 +5,7 @@
     <div>
       <p class="text-sm text-zinc-500">Управление выданными и черновыми клиентскими конфигурациями.</p>
     </div>
-    <% if policy(VpnConfig).create? %>
-      <%= link_to "Новый конфиг", new_admin_vpn_config_path, class: "inline-flex items-center rounded-2xl bg-zinc-900 px-4 py-3 text-sm font-medium text-white" %>
-    <% end %>
+    <%= link_to "Новый конфиг", new_admin_vpn_config_path, class: "inline-flex items-center rounded-2xl bg-zinc-900 px-4 py-3 text-sm font-medium text-white" %>
   </div>
 
   <div class="overflow-hidden rounded-[28px] border border-zinc-200 bg-white shadow-sm">
@@ -16,6 +14,7 @@
         <tr>
           <th class="px-5 py-4 font-medium">Название</th>
           <th class="px-5 py-4 font-medium">Сервер</th>
+          <th class="px-5 py-4 font-medium">Тип</th>
           <th class="px-5 py-4 font-medium">Пользователь</th>
           <th class="px-5 py-4 font-medium">Разрешенные IP</th>
           <th class="px-5 py-4 font-medium">Статус</th>
@@ -27,6 +26,7 @@
           <tr>
             <td class="px-5 py-4 font-medium text-zinc-950"><%= vpn_config.name %></td>
             <td class="px-5 py-4 text-zinc-600"><%= vpn_config.vpn_server.name %></td>
+            <td class="px-5 py-4 text-zinc-600"><%= vpn_config.xray? ? "Xray" : "AmneziaWG" %></td>
             <td class="px-5 py-4 text-zinc-600"><%= vpn_config.user&.email || t("common.unassigned") %></td>
             <td class="px-5 py-4 text-zinc-600"><%= vpn_config.allowed_ips %></td>
             <td class="px-5 py-4">
@@ -35,9 +35,7 @@
             <td class="px-5 py-4 text-right">
               <div class="flex justify-end gap-3">
                 <%= link_to "Открыть", admin_vpn_config_path(vpn_config), class: "text-zinc-700 hover:text-zinc-950" %>
-                <% if policy(vpn_config).update? %>
-                  <%= link_to "Редактировать", edit_admin_vpn_config_path(vpn_config), class: "text-zinc-700 hover:text-zinc-950" %>
-                <% end %>
+                <%= link_to "Редактировать", edit_admin_vpn_config_path(vpn_config), class: "text-zinc-700 hover:text-zinc-950" %>
               </div>
             </td>
           </tr>

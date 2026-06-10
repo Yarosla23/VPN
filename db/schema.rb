@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_06_07_215500) do
+ActiveRecord::Schema[7.2].define(version: 2026_06_08_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pgcrypto"
   enable_extension "plpgsql"
@@ -104,14 +104,12 @@ ActiveRecord::Schema[7.2].define(version: 2026_06_07_215500) do
     t.datetime "reset_password_sent_at"
     t.datetime "remember_created_at"
     t.string "name", default: "", null: false
-    t.integer "role", default: 2, null: false
     t.boolean "active", default: true, null: false
     t.datetime "last_sign_in_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
-    t.index ["role"], name: "index_users_on_role"
   end
 
   create_table "vpn_bypass_rule_assignments", force: :cascade do |t|
@@ -155,10 +153,12 @@ ActiveRecord::Schema[7.2].define(version: 2026_06_07_215500) do
     t.jsonb "metadata", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "vpn_type", default: "amneziawg", null: false
     t.index ["status"], name: "index_vpn_configs_on_status"
     t.index ["user_id"], name: "index_vpn_configs_on_user_id"
     t.index ["uuid"], name: "index_vpn_configs_on_uuid", unique: true
     t.index ["vpn_server_id"], name: "index_vpn_configs_on_vpn_server_id"
+    t.index ["vpn_type"], name: "index_vpn_configs_on_vpn_type"
   end
 
   create_table "vpn_servers", force: :cascade do |t|

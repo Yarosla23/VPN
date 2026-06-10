@@ -3,17 +3,242 @@ set -euo pipefail
 
 CONTAINER="amnezia-awg2"
 AWG_CONF="/opt/amnezia/awg/awg0.conf"
+XRAY_CONF="/usr/local/etc/xray/config.json"
+XRAY_META="/usr/local/etc/xray/andvpn-meta.json"
+XRAY_PORT="${XRAY_PORT:-443}"
+XRAY_SERVER_NAME="${XRAY_SERVER_NAME:-www.microsoft.com}"
+XRAY_DEST="${XRAY_DEST:-www.microsoft.com:443}"
 cmd="${1:-}"
 shift || true
 
 case "$cmd" in
   health)
-    if docker ps --filter "name=${CONTAINER}" --filter "status=running" -q | grep -q .; then
+    if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet xray; then
+      echo '{"status":"ok","xray":"running"}'
+    elif docker ps --filter "name=${CONTAINER}" --filter "status=running" -q | grep -q .; then
       echo '{"status":"ok","container":"running"}'
     else
-      echo '{"status":"error","container":"stopped"}' >&2
+      echo '{"status":"error","service":"stopped"}' >&2
       exit 1
     fi
+    ;;
+
+  awg_status)
+    if docker ps --filter "name=${CONTAINER}" --filter "status=running" -q | grep -q .; then
+      echo '{"status":"running","container":"running"}'
+    else
+      echo '{"status":"stopped","container":"stopped"}'
+    fi
+    ;;
+
+  bbr_status)
+    cc=$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || true)
+    qdisc=$(sysctl -n net.core.default_qdisc 2>/dev/null || true)
+    if [ "${cc}" = "bbr" ]; then
+      printf '{"status":"enabled","congestion_control":"%s","qdisc":"%s"}\n' "${cc}" "${qdisc}"
+    else
+      printf '{"status":"disabled","congestion_control":"%s","qdisc":"%s"}\n' "${cc}" "${qdisc}"
+    fi
+    ;;
+
+  xray_status)
+    if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet xray; then
+      echo '{"status":"running","service":"xray"}'
+    elif command -v xray >/dev/null 2>&1; then
+      echo '{"status":"stopped","service":"xray","binary":"present"}'
+    else
+      echo '{"status":"missing","service":"xray","binary":"missing"}'
+    fi
+    ;;
+
+  xray_diagnostics)
+    XRAY_CONF="${XRAY_CONF}" python3 << 'PYEOF'
+import json, os, subprocess
+
+conf_path = os.environ['XRAY_CONF']
+
+def command_output(command):
+    try:
+        return subprocess.run(command, capture_output=True, text=True, check=False).stdout[-12000:]
+    except Exception as error:
+        return f'{error.__class__.__name__}: {error}'
+
+config = {}
+if os.path.exists(conf_path):
+    with open(conf_path) as f:
+        config = json.load(f)
+    for inbound in config.get('inbounds', []):
+        reality = inbound.get('streamSettings', {}).get('realitySettings', {})
+        if 'privateKey' in reality:
+            reality['privateKey'] = '[redacted]'
+
+print(json.dumps({
+    'config': config,
+    'service_status': command_output(['systemctl', 'is-active', 'xray']).strip(),
+    'listeners': command_output(['ss', '-ltnp']),
+    'routes': command_output(['ip', 'route']),
+    'ipv4_probe': command_output(['curl', '-4', '-I', '--max-time', '8', 'https://www.google.com/generate_204']),
+    'ipv6_probe': command_output(['curl', '-6', '-I', '--max-time', '8', 'https://www.google.com/generate_204']),
+    'journal': command_output(['journalctl', '-u', 'xray', '-n', '80', '--no-pager']),
+    'error_log': command_output(['tail', '-n', '80', '/var/log/xray/error.log']),
+}, ensure_ascii=False))
+PYEOF
+    ;;
+
+  xray_self_test)
+    UUID="${1:-}"
+    if [ -z "${UUID}" ]; then
+      echo '{"status":"error","error":"uuid is required"}' >&2
+      exit 1
+    fi
+
+    XRAY_BIN=$(command -v xray || true)
+    if [ -z "${XRAY_BIN}" ]; then
+      echo '{"status":"error","error":"xray binary not found"}' >&2
+      exit 1
+    fi
+
+    TEST_CONF=$(mktemp --suffix=.json)
+    TEST_LOG=$(mktemp)
+    TEST_PORT=19080
+
+    XRAY_CONF="${XRAY_CONF}" XRAY_META="${XRAY_META}" UUID="${UUID}" TEST_CONF="${TEST_CONF}" TEST_PORT="${TEST_PORT}" python3 << 'PYEOF'
+import json, os, sys
+
+uuid = os.environ['UUID']
+test_port = int(os.environ['TEST_PORT'])
+
+with open(os.environ['XRAY_CONF']) as f:
+    server_conf = json.load(f)
+
+with open(os.environ['XRAY_META']) as f:
+    meta = json.load(f)
+
+client = None
+server_name = meta.get('server_name') or 'www.microsoft.com'
+short_id = meta.get('short_id') or ''
+port = 443
+
+for inbound in server_conf.get('inbounds', []):
+    if inbound.get('tag') != 'andvpn-vless-reality':
+        continue
+
+    port = inbound.get('port') or port
+    reality = inbound.get('streamSettings', {}).get('realitySettings', {})
+    server_name = (reality.get('serverNames') or [server_name])[0]
+    short_id = (reality.get('shortIds') or [short_id])[0]
+    clients = inbound.get('settings', {}).get('clients', [])
+    client = next((item for item in clients if item.get('id') == uuid), None)
+    break
+
+if not client:
+    print(json.dumps({'status': 'error', 'error': 'client not found'}), file=sys.stderr)
+    sys.exit(1)
+
+test_conf = {
+    'log': {'loglevel': 'warning'},
+    'inbounds': [
+        {
+            'tag': 'socks-in',
+            'listen': '127.0.0.1',
+            'port': test_port,
+            'protocol': 'socks',
+            'settings': {'udp': True},
+        }
+    ],
+    'outbounds': [
+        {
+            'tag': 'proxy',
+            'protocol': 'vless',
+            'settings': {
+                'vnext': [
+                    {
+                        'address': '127.0.0.1',
+                        'port': port,
+                        'users': [
+                            {
+                                'id': uuid,
+                                'encryption': 'none',
+                                'flow': client.get('flow') or 'xtls-rprx-vision',
+                            }
+                        ],
+                    }
+                ]
+            },
+            'streamSettings': {
+                'network': 'tcp',
+                'security': 'reality',
+                'realitySettings': {
+                    'serverName': server_name,
+                    'fingerprint': 'chrome',
+                    'publicKey': meta['reality_public_key'],
+                    'shortId': short_id,
+                    'spiderX': '/',
+                },
+            },
+        }
+    ],
+}
+
+with open(os.environ['TEST_CONF'], 'w') as f:
+    json.dump(test_conf, f)
+PYEOF
+
+    "${XRAY_BIN}" run -config "${TEST_CONF}" >"${TEST_LOG}" 2>&1 &
+    TEST_PID=$!
+    trap 'kill "${TEST_PID}" >/dev/null 2>&1 || true; rm -f "${TEST_CONF}" "${TEST_LOG}"' EXIT
+    sleep 1
+
+    CURL_OUTPUT=$(curl --socks5-hostname "127.0.0.1:${TEST_PORT}" -I --max-time 10 https://www.google.com/generate_204 2>&1 || true)
+    kill "${TEST_PID}" >/dev/null 2>&1 || true
+
+    CURL_STATUS=$(printf '%s\n' "${CURL_OUTPUT}" | awk '/^HTTP\//{print $2; exit}')
+    XRAY_LOG=$(tail -n 40 "${TEST_LOG}" | sed 's/"/\\"/g')
+
+    if [ "${CURL_STATUS}" = "204" ] || [ "${CURL_STATUS}" = "200" ]; then
+      printf '{"status":"ok","curl_status":"%s"}\n' "${CURL_STATUS}"
+    else
+      CURL_ESCAPED=$(printf '%s\n' "${CURL_OUTPUT}" | tail -n 20 | sed 's/"/\\"/g')
+      printf '{"status":"error","curl_status":"%s","curl_output":"%s","xray_log":"%s"}\n' "${CURL_STATUS}" "${CURL_ESCAPED}" "${XRAY_LOG}" >&2
+      exit 1
+    fi
+    ;;
+
+  install_xray)
+    if command -v xray >/dev/null 2>&1; then
+      version=$(xray version 2>/dev/null | sed -n '1p' | sed 's/"/\\"/g')
+      printf '{"status":"already_installed","version":"%s"}\n' "${version}"
+      exit 0
+    fi
+
+    if ! command -v curl >/dev/null 2>&1; then
+      if command -v apt-get >/dev/null 2>&1; then
+        apt-get update
+        DEBIAN_FRONTEND=noninteractive apt-get install -y curl ca-certificates unzip
+      else
+        echo '{"status":"error","error":"curl is required to install xray"}' >&2
+        exit 1
+      fi
+    fi
+
+    tmp_script=$(mktemp)
+    curl -L --fail --show-error --silent \
+      https://github.com/XTLS/Xray-install/raw/main/install-release.sh \
+      -o "${tmp_script}"
+    installer_status=0
+    bash "${tmp_script}" install || installer_status=$?
+    rm -f "${tmp_script}"
+
+    if ! command -v xray >/dev/null 2>&1; then
+      printf '{"status":"error","error":"xray install failed","installer_status":%s}\n' "${installer_status}" >&2
+      exit 1
+    fi
+
+    install -d -m 755 "$(dirname "${XRAY_CONF}")"
+    systemctl enable xray >/dev/null 2>&1 || true
+
+    version=$(xray version 2>/dev/null | sed -n '1p' | sed 's/"/\\"/g')
+    printf '{"status":"installed","version":"%s","installer_status":%s}\n' "${version}" "${installer_status}"
     ;;
 
   metrics)
@@ -128,6 +353,7 @@ for p in peers:
         'uuid': uuid,
         'public_key': pk,
         'allowed_ips': p.get('AllowedIPs', ''),
+        'protocol': 'amneziawg',
         'status': 'active' if pk in active else 'disabled'
     })
 print(json.dumps(result))
@@ -189,6 +415,7 @@ print(json.dumps({
     'preshared_key': psk,
     'allowed_ips': f'{client_ip}/32',
     'endpoint': f'{server_ip}:{listen_port}',
+    'protocol': 'amneziawg',
     'server_public_key': server_pub,
     'jc': cp('Jc'), 'jmin': cp('Jmin'), 'jmax': cp('Jmax'),
     's1': cp('S1'), 's2': cp('S2'), 's3': cp('S3'), 's4': cp('S4'),
@@ -216,6 +443,255 @@ PYEOF
     docker exec "${CONTAINER}" sh -c \
       "printf '\n# Label=%s UUID=%s\n[Peer]\nPublicKey = %s\nPresharedKey = %s\nAllowedIPs = %s/32\n' \
       '${LABEL}' '${UUID}' '${PUB_KEY}' '${PSK}' '${CLIENT_IP}' >> '${AWG_CONF}'"
+
+    printf '%s\n' "${RESULT}"
+    ;;
+
+  list_xray_clients)
+    if [ ! -f "${XRAY_CONF}" ]; then
+      echo '[]'
+      exit 0
+    fi
+
+    XRAY_CONF="${XRAY_CONF}" XRAY_META="${XRAY_META}" python3 << 'PYEOF'
+import json, os
+
+conf_path = os.environ['XRAY_CONF']
+meta_path = os.environ['XRAY_META']
+
+with open(conf_path) as f:
+    conf = json.load(f)
+
+meta = {}
+if os.path.exists(meta_path):
+    with open(meta_path) as f:
+        meta = json.load(f)
+
+result = []
+for inbound in conf.get('inbounds', []):
+    if inbound.get('protocol') != 'vless':
+        continue
+    port = inbound.get('port')
+    reality = inbound.get('streamSettings', {}).get('realitySettings', {})
+    server_name = (reality.get('serverNames') or [meta.get('server_name') or 'www.microsoft.com'])[0]
+    short_id = (reality.get('shortIds') or [meta.get('short_id') or ''])[0]
+    for client in inbound.get('settings', {}).get('clients', []):
+        client_id = client.get('id')
+        if not client_id:
+            continue
+        result.append({
+            'uuid': client_id,
+            'label': client.get('email'),
+            'name': client.get('email') or f'Xray {client_id[:8]}',
+            'public_key': client_id,
+            'allowed_ips': 'xray',
+            'port': port,
+            'protocol': 'xray_vless_reality',
+            'client_id': client_id,
+            'flow': client.get('flow') or 'xtls-rprx-vision',
+            'reality_public_key': meta.get('reality_public_key'),
+            'short_id': short_id,
+            'server_name': server_name,
+            'status': 'active',
+        })
+
+print(json.dumps(result))
+PYEOF
+    ;;
+
+  create_xray_client)
+    UUID="${1:-}"
+    LABEL="${2:-}"
+    XRAY_BIN=$(command -v xray || true)
+
+    if [ -z "${XRAY_BIN}" ]; then
+      echo '{"error":"xray binary not found"}' >&2
+      exit 1
+    fi
+
+    install -d -m 755 "$(dirname "${XRAY_CONF}")"
+
+    META_NEEDS_REPAIR=0
+    if [ ! -f "${XRAY_META}" ]; then
+      META_NEEDS_REPAIR=1
+    elif ! XRAY_META="${XRAY_META}" python3 << 'PYEOF'
+import json, os, sys
+
+with open(os.environ['XRAY_META']) as f:
+    meta = json.load(f)
+
+required_keys = ['reality_private_key', 'reality_public_key', 'short_id']
+sys.exit(0 if all(meta.get(key) for key in required_keys) else 1)
+PYEOF
+    then
+      META_NEEDS_REPAIR=1
+    fi
+
+    if [ "${META_NEEDS_REPAIR}" = "1" ]; then
+      KEYS=$("${XRAY_BIN}" x25519 2>&1)
+      PRIVATE_KEY=$(printf '%s\n' "${KEYS}" | awk 'tolower($0) ~ /private[[:space:]]*key|privatekey/{print $NF; exit}')
+      PUBLIC_KEY=$(printf '%s\n' "${KEYS}" | awk 'tolower($0) ~ /public[[:space:]]*key|publickey|^password/{print $NF; exit}')
+      SHORT_ID=$(openssl rand -hex 8)
+
+      if [ -z "${PRIVATE_KEY}" ] || [ -z "${PUBLIC_KEY}" ]; then
+        echo '{"error":"failed to generate xray reality keys"}' >&2
+        exit 1
+      fi
+
+      XRAY_META="${XRAY_META}" PRIVATE_KEY="${PRIVATE_KEY}" PUBLIC_KEY="${PUBLIC_KEY}" SHORT_ID="${SHORT_ID}" XRAY_SERVER_NAME="${XRAY_SERVER_NAME}" python3 << 'PYEOF'
+import json, os
+
+meta = {
+    'reality_private_key': os.environ['PRIVATE_KEY'],
+    'reality_public_key': os.environ['PUBLIC_KEY'],
+    'short_id': os.environ['SHORT_ID'],
+    'server_name': os.environ['XRAY_SERVER_NAME'],
+}
+
+with open(os.environ['XRAY_META'], 'w') as f:
+    json.dump(meta, f, indent=2)
+    f.write('\n')
+PYEOF
+      chmod 600 "${XRAY_META}"
+    fi
+
+    SERVER_IP=$(ip route get 8.8.8.8 2>/dev/null \
+      | awk '/src/{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1);exit}}')
+    [ -z "${SERVER_IP}" ] && SERVER_IP=$(hostname -I | awk '{print $1}')
+
+    RESULT=$(XRAY_CONF="${XRAY_CONF}" XRAY_META="${XRAY_META}" UUID="${UUID}" LABEL="${LABEL}" \
+             XRAY_PORT="${XRAY_PORT}" XRAY_SERVER_NAME="${XRAY_SERVER_NAME}" XRAY_DEST="${XRAY_DEST}" SERVER_IP="${SERVER_IP}" \
+      python3 << 'PYEOF'
+import json, os
+
+conf_path = os.environ['XRAY_CONF']
+meta_path = os.environ['XRAY_META']
+uuid = os.environ['UUID']
+label = os.environ['LABEL']
+port = int(os.environ['XRAY_PORT'])
+server_name = os.environ['XRAY_SERVER_NAME']
+dest = os.environ['XRAY_DEST']
+server_ip = os.environ['SERVER_IP']
+
+with open(meta_path) as f:
+    meta = json.load(f)
+
+if os.path.exists(conf_path):
+    with open(conf_path) as f:
+        conf = json.load(f)
+else:
+    conf = {
+        'log': {'loglevel': 'warning'},
+        'inbounds': [],
+        'outbounds': [
+            {'tag': 'direct', 'protocol': 'freedom'},
+            {'tag': 'block', 'protocol': 'blackhole'},
+        ],
+    }
+
+inbounds = conf.setdefault('inbounds', [])
+inbound = next((item for item in inbounds if item.get('tag') == 'andvpn-vless-reality'), None)
+if inbound is None:
+    inbound = {
+        'tag': 'andvpn-vless-reality',
+        'listen': '0.0.0.0',
+        'port': port,
+        'protocol': 'vless',
+        'settings': {'clients': [], 'decryption': 'none'},
+        'streamSettings': {
+            'network': 'tcp',
+            'security': 'reality',
+            'realitySettings': {
+                'show': False,
+                'dest': dest,
+                'xver': 0,
+                'serverNames': [server_name],
+                'privateKey': meta['reality_private_key'],
+                'shortIds': [meta['short_id']],
+            },
+        },
+    }
+    inbounds.append(inbound)
+
+stream_settings = inbound.setdefault('streamSettings', {})
+stream_settings['network'] = 'tcp'
+stream_settings['security'] = 'reality'
+reality_settings = stream_settings.setdefault('realitySettings', {})
+reality_settings['show'] = False
+reality_settings['dest'] = dest
+reality_settings['xver'] = 0
+reality_settings['serverNames'] = [server_name]
+reality_settings['privateKey'] = meta['reality_private_key']
+reality_settings['shortIds'] = [meta['short_id']]
+
+outbounds = conf.setdefault('outbounds', [])
+if not any(item.get('tag') == 'direct' for item in outbounds):
+    outbounds.insert(0, {'tag': 'direct', 'protocol': 'freedom'})
+if not any(item.get('tag') == 'block' for item in outbounds):
+    outbounds.append({'tag': 'block', 'protocol': 'blackhole'})
+
+routing = conf.setdefault('routing', {})
+routing.setdefault('domainStrategy', 'IPIfNonMatch')
+rules = routing.setdefault('rules', [])
+if not any(item.get('inboundTag') == ['andvpn-vless-reality'] for item in rules):
+    rules.insert(0, {
+        'type': 'field',
+        'inboundTag': ['andvpn-vless-reality'],
+        'outboundTag': 'direct',
+    })
+
+clients = inbound.setdefault('settings', {}).setdefault('clients', [])
+clients[:] = [
+    item for item in clients
+    if item.get('id') == uuid or item.get('email') != label
+]
+
+client = next((item for item in clients if item.get('id') == uuid), None)
+if client is None:
+    client = {'id': uuid, 'email': label, 'flow': 'xtls-rprx-vision'}
+    clients.append(client)
+else:
+    client['email'] = label
+    client['flow'] = client.get('flow') or 'xtls-rprx-vision'
+
+deduplicated_clients = []
+seen_client_ids = set()
+for item in clients:
+    client_id = item.get('id')
+    if client_id in seen_client_ids:
+        continue
+
+    seen_client_ids.add(client_id)
+    deduplicated_clients.append(item)
+
+clients[:] = deduplicated_clients
+
+with open(conf_path, 'w') as f:
+    json.dump(conf, f, indent=2)
+    f.write('\n')
+
+print(json.dumps({
+    'uuid': uuid,
+    'label': label,
+    'name': label,
+    'public_key': uuid,
+    'allowed_ips': 'xray',
+    'endpoint': f'{server_ip}:{inbound.get("port", port)}',
+    'port': inbound.get('port', port),
+    'protocol': 'xray_vless_reality',
+    'client_id': uuid,
+    'flow': client.get('flow'),
+    'reality_public_key': meta['reality_public_key'],
+    'short_id': meta['short_id'],
+    'server_name': server_name,
+    'status': 'active',
+}))
+PYEOF
+    )
+
+    if command -v systemctl >/dev/null 2>&1; then
+      systemctl restart xray || true
+    fi
 
     printf '%s\n' "${RESULT}"
     ;;

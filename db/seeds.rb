@@ -4,7 +4,6 @@ admin_password = ENV.fetch("ADMIN_PASSWORD", "ChangeMe123!")
 admin = User.find_or_initialize_by(email: admin_email)
 admin.assign_attributes(
   name: ENV.fetch("ADMIN_NAME", "AndVPN Admin"),
-  role: :admin,
   active: true
 )
 admin.password = admin_password if admin.new_record?

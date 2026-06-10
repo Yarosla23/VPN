@@ -1,4 +1,6 @@
 class VpnConfig < ApplicationRecord
+  enum :vpn_type, { amneziawg: "amneziawg", xray: "xray" }, default: :amneziawg
+
   enum :status, {
     draft: "draft",
     active: "active",
@@ -16,6 +18,7 @@ class VpnConfig < ApplicationRecord
   before_validation :ensure_uuid
 
   validates :name, presence: true
+  validates :vpn_type, presence: true
   validates :allowed_ips, :endpoint, presence: true, unless: :pending_remote_provisioning?
   validates :name, length: { maximum: 120 }
   validates :uuid, presence: true, uniqueness: true
@@ -23,11 +26,14 @@ class VpnConfig < ApplicationRecord
   AWG_INTERFACE_PARAMS = %w[Jc Jmin Jmax S1 S2 S3 S4 H1 H2 H3 H4].freeze
 
   def has_client_key?
+    return xray_client_ready? if xray?
+
     metadata["private_key"].present?
   end
 
   def config_file_content
     return nil unless has_client_key?
+    return xray_config_file_content if xray?
 
     m = metadata
     lines = []
@@ -73,7 +79,9 @@ class VpnConfig < ApplicationRecord
 
   def config_filename
     base = name.to_s.downcase.gsub(/[^a-z0-9]+/, "-").gsub(/\A-+|-+\z/, "")
-    "#{base.presence || uuid.first(8)}.conf"
+    extension = xray? ? "json" : "conf"
+
+    "#{base.presence || uuid.first(8)}.#{extension}"
   end
 
   private
@@ -84,5 +92,13 @@ class VpnConfig < ApplicationRecord
 
   def pending_remote_provisioning?
     draft? && (allowed_ips.blank? || endpoint.blank?)
+  end
+
+  def xray_config_file_content
+    Vpn::XrayClientConfigBuilder.call(vpn_config: self)
+  end
+
+  def xray_client_ready?
+    endpoint.present? && metadata["client_id"].present? && metadata["reality_public_key"].present?
   end
 end

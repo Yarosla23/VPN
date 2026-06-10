@@ -15,10 +15,10 @@
 <% disk_percent = latest_metric ? metric_percent(latest_metric.disk_used_mb, latest_metric.disk_total_mb) : nil %>
 
 <section class="space-y-6"
-         data-controller="<%= !no_creds && policy(@vpn_server).ping? ? "server-ping" : "" %>"
+         data-controller="<%= !no_creds ? "server-ping" : "" %>"
          data-server-ping-ping-url-value="<%= ping_admin_vpn_server_path(@vpn_server) %>"
          data-server-ping-status-url-value="<%= status_admin_vpn_server_path(@vpn_server) %>"
-         data-server-ping-auto-value="<%= !no_creds && policy(@vpn_server).ping? %>"
+         data-server-ping-auto-value="<%= !no_creds %>"
          data-server-ping-poll-interval-value="30000">
 
   <% if no_creds %>
@@ -27,10 +27,8 @@
         <strong>SSH-доступ не настроен.</strong>
         Сервер не сможет подключаться, пока не будет добавлен пароль или приватный ключ.
       </p>
-      <% if policy(@vpn_server).update? %>
-        <%= link_to "Добавить доступ", edit_admin_vpn_server_path(@vpn_server),
-            class: "shrink-0 text-sm font-medium text-amber-900 underline hover:no-underline" %>
-      <% end %>
+      <%= link_to "Добавить доступ", edit_admin_vpn_server_path(@vpn_server),
+          class: "shrink-0 text-sm font-medium text-amber-900 underline hover:no-underline" %>
     </div>
   <% end %>
 
@@ -49,27 +47,21 @@
       </div>
 
       <div class="flex flex-wrap gap-2">
-        <% if !no_creds && policy(@vpn_server).ping? %>
+        <% unless no_creds %>
           <button data-action="server-ping#triggerPing"
                   class="inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50">
             Проверить сейчас
           </button>
         <% end %>
-        <% if policy(@vpn_server).sync_configs? %>
-          <%= button_to "Синхронизировать конфиги", sync_configs_admin_vpn_server_path(@vpn_server), method: :post,
-              class: "inline-flex items-center rounded-2xl bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-700" %>
-          <%= button_to "Обновить метрики", refresh_monitoring_admin_vpn_server_path(@vpn_server), method: :post,
-              class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50" %>
-        <% end %>
-        <% if policy(@vpn_server).deploy_script? %>
-          <%= button_to "Развернуть скрипт", deploy_script_admin_vpn_server_path(@vpn_server), method: :post,
-              class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50",
-              form: { data: { turbo_confirm: "Загрузить andvpn-admin из репозитория на #{@vpn_server.host}?" } } %>
-        <% end %>
-        <% if policy(@vpn_server).update? %>
-          <%= link_to "Редактировать", edit_admin_vpn_server_path(@vpn_server),
-              class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50" %>
-        <% end %>
+        <%= button_to "Синхронизировать конфиги", sync_configs_admin_vpn_server_path(@vpn_server), method: :post,
+            class: "inline-flex items-center rounded-2xl bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-700" %>
+        <%= button_to "Обновить метрики", refresh_monitoring_admin_vpn_server_path(@vpn_server), method: :post,
+            class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50" %>
+        <%= button_to "Развернуть скрипт", deploy_script_admin_vpn_server_path(@vpn_server), method: :post,
+            class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50",
+            form: { data: { turbo_confirm: "Загрузить andvpn-admin из репозитория на #{@vpn_server.host}?" } } %>
+        <%= link_to "Редактировать", edit_admin_vpn_server_path(@vpn_server),
+            class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50" %>
       </div>
     </div>
 
@@ -233,9 +225,7 @@
                   <td class="px-5 py-4 text-right">
                     <div class="flex justify-end gap-3">
                       <%= link_to "Открыть", admin_vpn_config_path(cfg), class: "text-zinc-700 hover:text-zinc-950" %>
-                      <% if policy(cfg).update? %>
-                        <%= link_to "Редактировать", edit_admin_vpn_config_path(cfg), class: "text-zinc-700 hover:text-zinc-950" %>
-                      <% end %>
+                      <%= link_to "Редактировать", edit_admin_vpn_config_path(cfg), class: "text-zinc-700 hover:text-zinc-950" %>
                     </div>
                   </td>
                 </tr>
@@ -280,10 +270,8 @@
         <h2 class="text-base font-semibold text-zinc-950">Белые списки VPN</h2>
         <p class="mt-1 text-sm text-zinc-500">Правила, назначенные этому серверу и применяемые в клиентских конфигах.</p>
       </div>
-      <% if policy(@vpn_server).update? %>
-        <%= link_to "Настроить", edit_admin_vpn_server_path(@vpn_server),
-            class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50" %>
-      <% end %>
+      <%= link_to "Настроить", edit_admin_vpn_server_path(@vpn_server),
+          class: "inline-flex items-center rounded-2xl border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50" %>
     </div>
 
     <% assigned_rules = @vpn_server.vpn_bypass_rules.ordered.to_a %>

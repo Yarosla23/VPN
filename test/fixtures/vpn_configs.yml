@@ -15,8 +15,8 @@ draft_config:
 active_config:
   uuid: 22222222-2222-2222-2222-222222222222
   vpn_server: primary
-  user: viewer
-  name: Viewer Phone
+  user: user
+  name: User Phone
   status: active
   public_key: public-key-2
   allowed_ips: 10.8.0.3/32
@@ -24,3 +24,22 @@ active_config:
   activated_at: 2026-06-04 09:00:00
   metadata:
     qr_ready: true
+
+xray_config:
+  uuid: 33333333-3333-4333-8333-333333333333
+  vpn_server: primary
+  user: user
+  name: User Xray
+  vpn_type: xray
+  status: active
+  public_key: 33333333-3333-4333-8333-333333333333
+  assigned_to_label: user-xray
+  allowed_ips: xray
+  endpoint: 194.5.65.238:443
+  activated_at: 2026-06-04 09:00:00
+  metadata:
+    client_id: 33333333-3333-4333-8333-333333333333
+    flow: xtls-rprx-vision
+    reality_public_key: reality-public-key
+    short_id: abcdef1234567890
+    server_name: www.microsoft.com

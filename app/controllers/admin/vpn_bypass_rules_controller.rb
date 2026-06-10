@@ -4,19 +4,16 @@ module Admin
     before_action :load_form_data, only: %i[new create edit update]
 
     def index
-      authorize VpnBypassRule
-      @vpn_bypass_rules = policy_scope(VpnBypassRule).includes(:vpn_servers).ordered
+      @vpn_bypass_rules = VpnBypassRule.includes(:vpn_servers).ordered
       @enabled_cidrs_count = VpnBypassRule.enabled_cidrs.size
       @assignments_count = VpnBypassRuleAssignment.count
     end
 
     def new
-      authorize VpnBypassRule
       @vpn_bypass_rule = VpnBypassRule.new(enabled: true, position: next_position)
     end
 
     def create
-      authorize VpnBypassRule
       @vpn_bypass_rule = VpnBypassRule.new(vpn_bypass_rule_params)
 
       if @vpn_bypass_rule.save
@@ -26,13 +23,9 @@ module Admin
       end
     end
 
-    def edit
-      authorize @vpn_bypass_rule
-    end
+    def edit; end
 
     def update
-      authorize @vpn_bypass_rule
-
       if @vpn_bypass_rule.update(vpn_bypass_rule_params)
         redirect_to admin_vpn_bypass_rules_path, notice: "Правило белого списка обновлено."
       else
@@ -41,7 +34,6 @@ module Admin
     end
 
     def destroy
-      authorize @vpn_bypass_rule
       @vpn_bypass_rule.destroy!
 
       redirect_to admin_vpn_bypass_rules_path, notice: "Правило белого списка удалено."
@@ -50,7 +42,7 @@ module Admin
     private
 
     def set_vpn_bypass_rule
-      @vpn_bypass_rule = policy_scope(VpnBypassRule).find(params[:id])
+      @vpn_bypass_rule = VpnBypassRule.find(params[:id])
     end
 
     def next_position

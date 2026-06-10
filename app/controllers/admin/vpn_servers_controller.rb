@@ -4,19 +4,16 @@ module Admin
     before_action :load_form_data, only: %i[new create edit update]
 
     def index
-      authorize VpnServer
-      @vpn_servers = policy_scope(VpnServer).includes(:service_states, :server_metrics).order(:name)
+      @vpn_servers = VpnServer.includes(:service_states, :server_metrics).order(:name)
     end
 
     def show
-      authorize @vpn_server
-      @vpn_configs = policy_scope(@vpn_server.vpn_configs).includes(:user).order(created_at: :desc)
+      @vpn_configs = @vpn_server.vpn_configs.includes(:user).order(created_at: :desc)
       @service_states = @vpn_server.service_states.order(:service_name)
       @latest_metrics = @vpn_server.server_metrics.order(collected_at: :desc).limit(10)
     end
 
     def new
-      authorize VpnServer
       @vpn_server = VpnServer.new(
         vpn_type: :amneziawg,
         status: :active,
@@ -29,7 +26,6 @@ module Admin
     end
 
     def create
-      authorize VpnServer
       @vpn_server = VpnServer.new(vpn_server_params)
 
       if @vpn_server.save
@@ -39,13 +35,9 @@ module Admin
       end
     end
 
-    def edit
-      authorize @vpn_server
-    end
+    def edit; end
 
     def update
-      authorize @vpn_server
-
       attrs = vpn_server_params
       attrs.delete(:ssh_password) if attrs[:ssh_password].blank?
       attrs.delete(:ssh_private_key) if attrs[:ssh_private_key].blank?
@@ -58,8 +50,6 @@ module Admin
     end
 
     def sync_configs
-      authorize @vpn_server, :sync_configs?
-
       result = Vpn::ConfigSyncer.call(
         vpn_server: @vpn_server,
         actor: current_user,
@@ -71,8 +61,6 @@ module Admin
     end
 
     def refresh_monitoring
-      authorize @vpn_server, :refresh_monitoring?
-
       result = Server::ObservabilityRefresher.call(
         vpn_server: @vpn_server,
         actor: current_user,
@@ -84,8 +72,6 @@ module Admin
     end
 
     def deploy_script
-      authorize @vpn_server, :deploy_script?
-
       result = Server::ScriptDeployer.call(vpn_server: @vpn_server)
 
       redirect_to admin_vpn_server_path(@vpn_server),
@@ -94,8 +80,6 @@ module Admin
 
     # Enqueues a background SSH health check; returns current status immediately.
     def ping
-      authorize @vpn_server, :ping?
-
       PingServerJob.perform_later(@vpn_server.id)
 
       respond_to do |format|
@@ -112,7 +96,6 @@ module Admin
 
     # Reads current status from DB (fast, no SSH). Used for polling.
     def status
-      authorize @vpn_server, :ping?
       @vpn_server.reload
 
       respond_to do |format|
@@ -130,7 +113,7 @@ module Admin
     private
 
     def set_vpn_server
-      @vpn_server = policy_scope(VpnServer).find(params[:id])
+      @vpn_server = VpnServer.find(params[:id])
     end
 
     def load_form_data

@@ -7,7 +7,7 @@ class TelegramAccountTest < ActiveSupport::TestCase
 
   test "enforces unique telegram id" do
     duplicate = telegram_accounts(:admin_link).dup
-    duplicate.user = users(:viewer)
+    duplicate.user = users(:user)
 
     assert_not duplicate.valid?
     assert_includes duplicate.errors[:telegram_id], "has already been taken"
